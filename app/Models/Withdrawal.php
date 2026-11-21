@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\AvailableBalanceService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -34,6 +35,13 @@ class Withdrawal extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id', 'ID_User');
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (Withdrawal $withdrawal): void {
+            app(AvailableBalanceService::class)->syncStoredBalance($withdrawal->user_id);
+        });
     }
 }

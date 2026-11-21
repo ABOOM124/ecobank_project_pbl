@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Transaction;
 use App\Models\WasteType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +17,8 @@ class WasteTypeController extends Controller
     {
         return response()->json([
             'data' => WasteType::query()->where('is_active', true)
-                ->orderBy('category')->orderBy('name')->get(['id', 'name', 'category', 'price']),
+                ->orderBy('category')->orderBy('Jenis_Sampah')->get()
+                ->map(fn (WasteType $item): array => $this->present($item)),
         ]);
     }
 
@@ -33,13 +33,14 @@ class WasteTypeController extends Controller
             return $data;
         }
 
-        if (WasteType::where('category', $data['category'])->where('name', $data['name'])->exists()) {
+        if (WasteType::where('category', $data['category'])
+            ->where('Jenis_Sampah', $data['name'])->exists()) {
             return response()->json(['error' => 'Jenis sampah tersebut sudah terdaftar.'], 409);
         }
 
         $item = WasteType::create($data);
 
-        return response()->json(['data' => $item->only(['id', 'name', 'category', 'price'])], 201);
+        return response()->json(['data' => $this->present($item)], 201);
     }
 
     public function update(Request $request, int $id): JsonResponse
@@ -59,14 +60,14 @@ class WasteTypeController extends Controller
         }
 
         $duplicate = WasteType::where('category', $data['category'])
-            ->where('name', $data['name'])->whereKeyNot($item->id)->exists();
+            ->where('Jenis_Sampah', $data['name'])->whereKeyNot($item->id)->exists();
         if ($duplicate) {
             return response()->json(['error' => 'Jenis sampah tersebut sudah terdaftar.'], 409);
         }
 
         $item->update($data);
 
-        return response()->json(['data' => $item->only(['id', 'name', 'category', 'price'])]);
+        return response()->json(['data' => $this->present($item)]);
     }
 
     public function destroy(Request $request, int $id): JsonResponse
@@ -81,7 +82,7 @@ class WasteTypeController extends Controller
                 return response()->json(['error' => 'Jenis sampah tidak ditemukan.'], 404);
             }
 
-            $count = Transaction::where('waste_type_id', $id)->count();
+            $count = DB::table('Detail_Transaksi')->where('ID_Sampah', $id)->count();
             if ($count > 0) {
                 return response()->json([
                     'error' => "{$item->name} tidak dapat dihapus karena sudah dipakai {$count} transaksi. Riwayat transaksi harus dipertahankan.",
@@ -105,6 +106,16 @@ class WasteTypeController extends Controller
         return $validator->fails()
             ? response()->json(['error' => $validator->errors()->first(), 'errors' => $validator->errors()], 422)
             : $validator->validated();
+    }
+
+    private function present(WasteType $item): array
+    {
+        return [
+            'id' => $item->id,
+            'name' => $item->name,
+            'category' => $item->category,
+            'price' => (int) $item->price,
+        ];
     }
 
     private function requireAdmin(Request $request): ?JsonResponse

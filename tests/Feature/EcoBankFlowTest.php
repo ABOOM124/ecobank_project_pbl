@@ -8,6 +8,7 @@ use App\Models\WasteType;
 use App\Models\Withdrawal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -87,29 +88,32 @@ class EcoBankFlowTest extends TestCase
 
         $transaction = Transaction::firstOrFail();
         $this->actingAs($admin)
-            ->putJson('/api/transactions/' . $transaction->id, [
+            ->putJson('/api/transactions/'.$transaction->id, [
                 'action' => 'finalize_weighing',
                 'actualWeight' => '2.50',
             ])
             ->assertConflict();
 
-        $this->putJson('/api/transactions/' . $transaction->id, ['action' => 'confirm_pickup'])
+        $this->putJson('/api/transactions/'.$transaction->id, ['action' => 'confirm_pickup'])
             ->assertOk()
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.stage', 'pickup_confirmed');
 
-        $this->putJson('/api/transactions/' . $transaction->id, ['action' => 'start_weighing'])
+        $this->putJson('/api/transactions/'.$transaction->id, ['action' => 'start_weighing'])
             ->assertOk()
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.stage', 'weighing');
-        $this->assertDatabaseHas('transactions', [
-            'id' => $transaction->id,
+        $this->assertDatabaseHas('Transaksi', [
+            'ID_Transaksi' => $transaction->id,
             'status' => 'pending',
             'process_stage' => 'weighing',
-            'total_value' => 0,
+        ]);
+        $this->assertDatabaseHas('Detail_Transaksi', [
+            'ID_Transaksi' => $transaction->id,
+            'Subtotal' => 0,
         ]);
 
-        $this->putJson('/api/transactions/' . $transaction->id, [
+        $this->putJson('/api/transactions/'.$transaction->id, [
             'action' => 'finalize_weighing',
             'actualWeight' => '3.25',
         ])
@@ -119,12 +123,15 @@ class EcoBankFlowTest extends TestCase
             ->assertJsonPath('data.weight', 3.25)
             ->assertJsonPath('data.value', 21125);
 
-        $this->assertDatabaseHas('transactions', [
-            'id' => $transaction->id,
+        $this->assertDatabaseHas('Transaksi', [
+            'ID_Transaksi' => $transaction->id,
             'delivery_method' => 'pickup',
-            'weight_kg' => 3.25,
-            'total_value' => 21125,
             'status' => 'approved',
+        ]);
+        $this->assertDatabaseHas('Detail_Transaksi', [
+            'ID_Transaksi' => $transaction->id,
+            'Berat_Kg' => 3.25,
+            'Subtotal' => 21125,
         ]);
     }
 
@@ -150,12 +157,12 @@ class EcoBankFlowTest extends TestCase
 
         $transaction = Transaction::firstOrFail();
         $this->actingAs($admin)
-            ->putJson('/api/transactions/' . $transaction->id, ['action' => 'start_weighing'])
+            ->putJson('/api/transactions/'.$transaction->id, ['action' => 'start_weighing'])
             ->assertOk()
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.stage', 'weighing');
 
-        $this->putJson('/api/transactions/' . $transaction->id, [
+        $this->putJson('/api/transactions/'.$transaction->id, [
             'action' => 'finalize_weighing',
             'actualWeight' => '3.50',
         ])
@@ -205,31 +212,37 @@ class EcoBankFlowTest extends TestCase
         ];
 
         $this->actingAs($admin)
-            ->putJson('/api/transactions/' . $items[0]['dbId'], [
+            ->putJson('/api/transactions/'.$items[0]['dbId'], [
                 'action' => 'start_weighing',
             ])
             ->assertOk()
             ->assertJsonPath('data.stage', 'weighing')
             ->assertJsonCount(2, 'items');
 
-        $this->putJson('/api/transactions/' . $items[0]['dbId'], [
+        $this->putJson('/api/transactions/'.$items[0]['dbId'], [
             'action' => 'finalize_weighing',
             'actualWeights' => $weightsById,
         ])
             ->assertOk()
             ->assertJsonCount(2, 'items');
 
-        $this->assertDatabaseHas('transactions', [
-            'id' => $items[0]['dbId'],
+        $this->assertDatabaseHas('Transaksi', [
+            'ID_Transaksi' => $items[0]['dbId'],
             'status' => 'approved',
-            'weight_kg' => 2.5,
-            'total_value' => 16250,
         ]);
-        $this->assertDatabaseHas('transactions', [
-            'id' => $items[1]['dbId'],
+        $this->assertDatabaseHas('Detail_Transaksi', [
+            'ID_Transaksi' => $items[0]['dbId'],
+            'Berat_Kg' => 2.5,
+            'Subtotal' => 16250,
+        ]);
+        $this->assertDatabaseHas('Transaksi', [
+            'ID_Transaksi' => $items[1]['dbId'],
             'status' => 'approved',
-            'weight_kg' => 3.25,
-            'total_value' => 12350,
+        ]);
+        $this->assertDatabaseHas('Detail_Transaksi', [
+            'ID_Transaksi' => $items[1]['dbId'],
+            'Berat_Kg' => 3.25,
+            'Subtotal' => 12350,
         ]);
 
         $this->actingAs($member)
@@ -267,13 +280,13 @@ class EcoBankFlowTest extends TestCase
         $transaction = Transaction::firstOrFail();
 
         $this->actingAs($otherMember)
-            ->putJson('/api/transactions/' . $transaction->id, [
+            ->putJson('/api/transactions/'.$transaction->id, [
                 'action' => 'cancel',
             ])
             ->assertNotFound();
 
         $this->actingAs($member)
-            ->putJson('/api/transactions/' . $transaction->id, [
+            ->putJson('/api/transactions/'.$transaction->id, [
                 'action' => 'edit',
                 'wasteTypeId' => $otherWasteType->id,
                 'deliveryMethod' => 'pickup',
@@ -283,27 +296,30 @@ class EcoBankFlowTest extends TestCase
             ->assertJsonPath('data.weight', 0)
             ->assertJsonPath('data.value', 0);
 
-        $this->assertDatabaseHas('transactions', [
-            'id' => $transaction->id,
-            'waste_type_id' => $otherWasteType->id,
+        $this->assertDatabaseHas('Transaksi', [
+            'ID_Transaksi' => $transaction->id,
             'delivery_method' => 'pickup',
             'pickup_address' => 'Jl. Melati No. 10',
-            'unit_price' => 3800,
-            'weight_kg' => 0,
-            'total_value' => 0,
+        ]);
+        $this->assertDatabaseHas('Detail_Transaksi', [
+            'ID_Transaksi' => $transaction->id,
+            'ID_Sampah' => $otherWasteType->id,
+            'Harga_Saat_Transaksi' => 3800,
+            'Berat_Kg' => 0,
+            'Subtotal' => 0,
         ]);
 
         $this->actingAs($admin)
-            ->putJson('/api/transactions/' . $transaction->id, ['action' => 'confirm_pickup'])
+            ->putJson('/api/transactions/'.$transaction->id, ['action' => 'confirm_pickup'])
             ->assertOk();
         $this->actingAs($member)
-            ->putJson('/api/transactions/' . $transaction->id, ['action' => 'cancel'])
+            ->putJson('/api/transactions/'.$transaction->id, ['action' => 'cancel'])
             ->assertConflict();
         $this->actingAs($admin);
-        $this->putJson('/api/transactions/' . $transaction->id, ['action' => 'start_weighing'])
+        $this->putJson('/api/transactions/'.$transaction->id, ['action' => 'start_weighing'])
             ->assertOk();
         $this->actingAs($member)
-            ->putJson('/api/transactions/' . $transaction->id, [
+            ->putJson('/api/transactions/'.$transaction->id, [
                 'action' => 'edit',
                 'wasteTypeId' => $wasteType->id,
                 'weight' => '4',
@@ -312,7 +328,7 @@ class EcoBankFlowTest extends TestCase
             ->assertConflict();
 
         $this->actingAs($admin)
-            ->putJson('/api/transactions/' . $transaction->id, ['action' => 'cancel'])
+            ->putJson('/api/transactions/'.$transaction->id, ['action' => 'cancel'])
             ->assertOk()
             ->assertJsonPath('data.status', 'cancelled');
     }
@@ -339,7 +355,7 @@ class EcoBankFlowTest extends TestCase
         ]);
 
         $this->actingAs($member)
-            ->putJson('/api/transactions/' . $transaction->id, ['action' => 'cancel'])
+            ->putJson('/api/transactions/'.$transaction->id, ['action' => 'cancel'])
             ->assertOk()
             ->assertJsonPath('data.status', 'cancelled');
     }
@@ -367,13 +383,13 @@ class EcoBankFlowTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->putJson('/api/transactions/' . $transaction->id, [
+            ->putJson('/api/transactions/'.$transaction->id, [
                 'action' => 'edit_weight',
                 'actualWeight' => '3.25',
             ])
             ->assertUnprocessable();
 
-        $this->putJson('/api/transactions/' . $transaction->id, [
+        $this->putJson('/api/transactions/'.$transaction->id, [
             'action' => 'finalize_weighing',
             'actualWeight' => '3.25',
         ])
@@ -387,24 +403,27 @@ class EcoBankFlowTest extends TestCase
             ->assertJsonPath('summary.balance', 21125)
             ->assertJsonPath('summary.approvedWeight', 3.25);
 
-        $this->putJson('/api/transactions/' . $transaction->id, ['action' => 'cancel'])
+        $this->putJson('/api/transactions/'.$transaction->id, ['action' => 'cancel'])
             ->assertConflict();
 
         $this->actingAs($admin)
-            ->putJson('/api/transactions/' . $transaction->id, [
+            ->putJson('/api/transactions/'.$transaction->id, [
                 'action' => 'edit_weight',
                 'actualWeight' => '4',
             ])
             ->assertUnprocessable();
-        $this->putJson('/api/transactions/' . $transaction->id, ['action' => 'cancel'])
+        $this->putJson('/api/transactions/'.$transaction->id, ['action' => 'cancel'])
             ->assertConflict();
 
-        $this->assertDatabaseHas('transactions', [
-            'id' => $transaction->id,
+        $this->assertDatabaseHas('Transaksi', [
+            'ID_Transaksi' => $transaction->id,
             'status' => 'approved',
             'process_stage' => 'completed',
-            'weight_kg' => 3.25,
-            'total_value' => 21125,
+        ]);
+        $this->assertDatabaseHas('Detail_Transaksi', [
+            'ID_Transaksi' => $transaction->id,
+            'Berat_Kg' => 3.25,
+            'Subtotal' => 21125,
         ]);
     }
 
@@ -522,7 +541,7 @@ class EcoBankFlowTest extends TestCase
             ['code' => 'APPROVED', 'group' => null, 'status' => 'approved'],
         ] as $fixture) {
             Transaction::create([
-                'transaction_code' => 'EB-PENDING-COUNT-' . $fixture['code'],
+                'transaction_code' => 'EB-PENDING-COUNT-'.$fixture['code'],
                 'request_group_code' => $fixture['group'],
                 'customer_name' => $member->name,
                 'user_id' => $member->id,
@@ -562,7 +581,7 @@ class EcoBankFlowTest extends TestCase
             ['code' => 'TWO-MONTHS', 'daysAgo' => 61, 'weight' => 4],
         ] as $fixture) {
             $transaction = Transaction::create([
-                'transaction_code' => 'EB-CHART-' . $fixture['code'],
+                'transaction_code' => 'EB-CHART-'.$fixture['code'],
                 'customer_name' => $member->name,
                 'user_id' => $member->id,
                 'waste_type_id' => $wasteType->id,
@@ -614,32 +633,51 @@ class EcoBankFlowTest extends TestCase
             ->assertJsonPath('data.role', 'user');
     }
 
+    public function test_newly_registered_user_is_signed_in_and_can_open_their_dashboard(): void
+    {
+        $this->postJson('/api/auth', [
+            'action' => 'register',
+            'name' => 'Pengguna Baru',
+            'email' => 'new-user@example.test',
+            'phone' => '081234567890',
+            'district' => 'Batam Kota',
+            'password' => 'password123',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.email', 'new-user@example.test')
+            ->assertJsonPath('data.role', 'user');
+
+        $user = User::where('Email', 'new-user@example.test')->firstOrFail();
+        $this->assertAuthenticatedAs($user);
+        $this->get('/beranda_user.html')->assertOk();
+    }
+
     public function test_user_and_admin_can_update_their_own_profile(): void
     {
         foreach (['user', 'admin'] as $role) {
-            $user = $this->makeUser($role . '-profile@example.test', $role);
+            $user = $this->makeUser($role.'-profile@example.test', $role);
 
             $this->actingAs($user)
                 ->putJson('/api/profile', [
-                    'name' => 'Updated ' . $role,
+                    'name' => 'Updated '.$role,
                     'email' => $user->email,
                     'phone' => '081234567891',
                     'district' => 'Nongsa',
                 ])
                 ->assertOk()
-                ->assertJsonPath('data.name', 'Updated ' . $role)
+                ->assertJsonPath('data.name', 'Updated '.$role)
                 ->assertJsonPath('data.phone', '081234567891')
                 ->assertJsonPath('data.district', 'Nongsa');
 
-            $this->assertDatabaseHas('users', [
-                'id' => $user->id,
-                'name' => 'Updated ' . $role,
-                'phone' => '081234567891',
-                'district' => 'Nongsa',
+            $this->assertDatabaseHas('user', [
+                'ID_User' => $user->id,
+                'Nama' => 'Updated '.$role,
+                'Phone' => '081234567891',
+                'District' => 'Nongsa',
             ]);
 
             $this->putJson('/api/profile', [
-                'name' => 'Updated ' . $role,
+                'name' => 'Updated '.$role,
                 'email' => $user->email,
                 'phone' => '081234567891',
                 'district' => 'Nongsa',
@@ -650,7 +688,7 @@ class EcoBankFlowTest extends TestCase
                 ->assertJsonValidationErrors('password');
 
             $this->putJson('/api/profile', [
-                'name' => 'Updated ' . $role,
+                'name' => 'Updated '.$role,
                 'email' => $user->email,
                 'phone' => '081234567891',
                 'district' => 'Nongsa',
@@ -1082,7 +1120,7 @@ class EcoBankFlowTest extends TestCase
             ->assertSee('data-history-waste-types-dialog', false)
             ->assertSee('status-pickup_confirmed', false)
             ->assertSee('Penjemputan dikonfirmasi')
-            ->assertViewHas('transactions', fn($transactions): bool => $transactions->count() === 1
+            ->assertViewHas('transactions', fn ($transactions): bool => $transactions->count() === 1
                 && count($transactions->first()->items) === 4
                 && $transactions->first()->weight_kg === 5.0
                 && $transactions->first()->total_value === 23400);
@@ -1143,7 +1181,7 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.ranking'))
             ->assertOk()
-            ->assertViewHas('rankings', fn($rankings): bool => $rankings->count() === 100)
+            ->assertViewHas('rankings', fn ($rankings): bool => $rankings->count() === 100)
             ->assertViewHas('totalContributors', 102)
             ->assertSee('ranking-list-scroll')
             ->assertSee('Member 001')
@@ -1176,6 +1214,83 @@ class EcoBankFlowTest extends TestCase
             ->assertJsonPath('data.currentUser.hasPending', true)
             ->assertJsonPath('data.currentUser.weight_label', '90')
             ->assertJsonPath('data.currentUser.pendingWeightLabel', '90');
+    }
+
+    public function test_erd_tables_store_backend_records_and_balance(): void
+    {
+        $member = $this->makeUser('erd-member@example.test');
+        $member->update(['address' => 'Jl. Melati No. 10']);
+        $admin = $this->makeUser('erd-admin@example.test', 'admin');
+        $wasteType = WasteType::create([
+            'name' => 'Botol plastik',
+            'category' => 'Plastik',
+            'price' => 6500,
+            'is_active' => true,
+        ]);
+        $transaction = Transaction::create([
+            'transaction_code' => 'EB-ERD-TEST',
+            'request_group_code' => 'EBG-ERD-TEST',
+            'customer_name' => $member->name,
+            'user_id' => $member->id,
+            'managed_by' => $admin->id,
+            'waste_type_id' => $wasteType->id,
+            'weight_kg' => 2,
+            'total_value' => 13000,
+            'unit_price' => 6500,
+            'status' => 'approved',
+        ]);
+        Transaction::create([
+            'transaction_code' => 'EB-ERD-TEST-2',
+            'request_group_code' => 'EBG-ERD-TEST',
+            'customer_name' => $member->name,
+            'user_id' => $member->id,
+            'managed_by' => $admin->id,
+            'waste_type_id' => $wasteType->id,
+            'weight_kg' => 0,
+            'total_value' => 0,
+            'unit_price' => 6500,
+            'status' => 'approved',
+        ]);
+
+        $this->assertDatabaseHas('USER', [
+            'ID_USER' => $member->id,
+            'Nama' => $member->name,
+            'Alamat' => 'Jl. Melati No. 10',
+            'Total_Saldo' => 13000,
+        ]);
+        $this->assertDatabaseHas('Pengurus', [
+            'ID_User' => $admin->id,
+            'Nama' => $admin->name,
+            'Role' => 'admin',
+        ]);
+        $this->assertDatabaseHas('Pengurus', [
+            'ID_Pengurus' => $admin->id,
+            'ID_USER' => $admin->id,
+            'Role' => 'admin',
+        ]);
+        $this->assertDatabaseHas('Transaksi', [
+            'ID_Transaksi' => $transaction->id,
+            'ID_USER' => $member->id,
+            'ID_Pengurus' => $admin->id,
+        ]);
+        $this->assertDatabaseHas('Sampah', [
+            'ID_Sampah' => $wasteType->id,
+            'Jenis_Sampah' => 'Botol plastik',
+            'Harga_Per_Kg' => 6500,
+        ]);
+        $this->assertDatabaseHas('Detail_Transaksi', [
+            'ID_Detail_Transaksi' => $transaction->id,
+            'ID_Transaksi' => $transaction->id,
+            'ID_Sampah' => $wasteType->id,
+            'Berat_Kg' => 2,
+            'Subtotal' => 13000,
+            'Harga_Saat_Transaksi' => 6500,
+        ]);
+        $this->assertSame(2, DB::table('Transaksi')->where('request_group_code', 'EBG-ERD-TEST')->count());
+        $this->assertSame(
+            1,
+            DB::table('Detail_Transaksi')->where('ID_Transaksi', $transaction->id)->count(),
+        );
     }
 
     private function makeUser(string $email, string $role = 'user', ?string $name = null): User

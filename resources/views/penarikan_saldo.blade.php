@@ -129,7 +129,7 @@
                     <h2 id="withdrawal-summary-title">Ringkasan penarikan</h2>
                     <dl>
                         <div><dt>Nominal penarikan</dt><dd data-withdrawal-summary-amount>Rp 0</dd></div>
-                        <div><dt>Biaya admin</dt><dd class="withdrawal-free">Gratis</dd></div>
+                        <div><dt>Biaya admin</dt><dd class="withdrawal-free">Rp 2.500</dd></div>
                         <div class="withdrawal-total"><dt>Total diterima</dt><dd data-withdrawal-summary-total>Rp 0</dd></div>
                         <div><dt>Sisa saldo</dt><dd data-withdrawal-summary-remaining>Rp 0</dd></div>
                     </dl>

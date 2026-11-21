@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -39,9 +39,9 @@ class ReportController extends Controller
                     ->whereIn('transactions.status', ['pending', 'pickup_confirmed', 'weighing'])
                     ->count(),
                 'approvedWeight' => (float) (clone $transactions)
-                    ->where('transactions.status', 'approved')->sum('transactions.weight_kg'),
+                    ->where('transactions.status', 'approved')->sum('details.Berat_Kg'),
                 'approvedValue' => (int) (clone $transactions)
-                    ->where('transactions.status', 'approved')->sum('transactions.total_value'),
+                    ->where('transactions.status', 'approved')->sum('details.Subtotal'),
             ],
         ]);
     }
@@ -51,29 +51,29 @@ class ReportController extends Controller
         [$month, $periodStart, $periodEnd] = $this->period($request);
         $transactions = $this->transactionsForPeriod($periodStart, $periodEnd)
             ->select([
-                'transactions.id',
+                'transactions.ID_Transaksi AS id',
                 'transactions.transaction_code',
                 'transactions.request_group_code',
                 'transactions.customer_name',
-                'transactions.waste_type_id',
-                'waste_types.name AS waste_name',
+                'details.ID_Sampah AS waste_type_id',
+                'waste_types.Jenis_Sampah AS waste_name',
                 'waste_types.category AS waste_category',
-                'waste_types.price AS current_unit_price',
-                'transactions.weight_kg',
-                'transactions.total_value',
-                'transactions.unit_price',
+                'waste_types.Harga_Per_Kg AS current_unit_price',
+                'details.Berat_Kg AS weight_kg',
+                'details.Subtotal AS total_value',
+                'details.Harga_Saat_Transaksi AS unit_price',
                 'transactions.status',
                 'transactions.process_stage',
-                'transactions.created_at',
+                'transactions.Tanggal AS created_at',
             ])
-            ->orderByDesc('transactions.created_at')
-            ->orderByDesc('transactions.id')
+            ->orderByDesc('transactions.Tanggal')
+            ->orderByDesc('transactions.ID_Transaksi')
             ->get()
-            ->groupBy(fn(object $transaction): string => $transaction->request_group_code
+            ->groupBy(fn (object $transaction): string => $transaction->request_group_code
                 ?: $transaction->transaction_code)
             ->map(function ($items, string $groupId): object {
                 $first = $items->first();
-                $wasteItems = $items->map(fn(object $item): array => [
+                $wasteItems = $items->map(fn (object $item): array => [
                     'id' => (int) $item->id,
                     'name' => $item->waste_name ?? 'Jenis sampah dihapus',
                     'category' => $item->waste_category ?? '—',
@@ -108,18 +108,17 @@ class ReportController extends Controller
         [$month, $periodStart, $periodEnd] = $this->period($request);
         $transactions = $this->transactionsForPeriod($periodStart, $periodEnd)
             ->select([
-                'transactions.id',
-                'transactions.id AS transaction_id',
+                'transactions.ID_Transaksi AS transaction_id',
                 'transactions.transaction_code',
                 'transactions.customer_name',
-                'waste_types.name AS waste_name',
+                'waste_types.Jenis_Sampah AS waste_name',
                 'waste_types.category AS waste_category',
-                'transactions.weight_kg',
-                'transactions.total_value',
+                'details.Berat_Kg AS weight_kg',
+                'details.Subtotal AS total_value',
                 'transactions.status',
-                'transactions.created_at',
+                'transactions.Tanggal AS created_at',
             ])
-            ->orderBy('transactions.id');
+            ->orderBy('transactions.ID_Transaksi');
 
         return response()->streamDownload(function () use ($transactions): void {
             $stream = fopen('php://output', 'w');
@@ -148,7 +147,7 @@ class ReportController extends Controller
                         $transaction->created_at,
                     ]);
                 }
-            }, 'transactions.id', 'transaction_id');
+            }, 'transactions.ID_Transaksi', 'transaction_id');
 
             fclose($stream);
         }, "laporan-ecobank-{$month}.csv", [
@@ -174,9 +173,10 @@ class ReportController extends Controller
 
     private function transactionsForPeriod(Carbon $periodStart, Carbon $periodEnd): Builder
     {
-        return DB::table('transactions')
-            ->leftJoin('waste_types', 'waste_types.id', '=', 'transactions.waste_type_id')
-            ->where('transactions.created_at', '>=', $periodStart)
-            ->where('transactions.created_at', '<', $periodEnd);
+        return DB::table('Transaksi as transactions')
+            ->join('Detail_Transaksi as details', 'details.ID_Transaksi', '=', 'transactions.ID_Transaksi')
+            ->leftJoin('Sampah as waste_types', 'waste_types.ID_Sampah', '=', 'details.ID_Sampah')
+            ->where('transactions.Tanggal', '>=', $periodStart)
+            ->where('transactions.Tanggal', '<', $periodEnd);
     }
 }

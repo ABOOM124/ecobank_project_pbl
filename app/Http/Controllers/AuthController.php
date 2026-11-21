@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -58,10 +59,12 @@ class AuthController extends Controller
 
         $credentials = $validator->validated();
         $credentials['email'] = mb_strtolower($credentials['email'], 'UTF-8');
-        if (! Auth::attempt($credentials)) {
+        $user = User::where('Email', $credentials['email'])->first();
+        if (! $user || ! Hash::check($credentials['password'], $user->getAuthPassword())) {
             return response()->json(['error' => 'Email atau password tidak sesuai.'], 401);
         }
 
+        Auth::login($user);
         $request->session()->regenerate();
 
         return response()->json(['data' => $this->publicUser($request->user())]);
@@ -71,7 +74,8 @@ class AuthController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:254', 'unique:users,email'],
+            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:254', 'unique:user,Email'],
             'phone' => ['required', 'string', 'min:8', 'max:20', 'regex:/^[0-9+() -]{8,20}$/'],
             'district' => ['required', Rule::in(self::DISTRICTS)],
             'password' => ['required', 'string', 'min:8', 'max:72'],
@@ -83,6 +87,7 @@ class AuthController extends Controller
 
         $data = $validator->validated();
         $data['email'] = mb_strtolower($data['email'], 'UTF-8');
+        $data['address'] ??= $data['district'];
         if (strlen($data['password']) > 72) {
             return response()->json(['error' => 'Password maksimal 72 byte.'], 422);
         }
@@ -90,6 +95,8 @@ class AuthController extends Controller
         unset($data['password']);
 
         $user = User::create($data);
+        Auth::login($user);
+        $request->session()->regenerate();
 
         return response()->json(['data' => $this->publicUser($user)], 201);
     }
@@ -108,6 +115,7 @@ class AuthController extends Controller
         return [
             'id' => (int) $user->id,
             'name' => $user->name,
+            'address' => $user->address,
             'email' => $user->email,
             'phone' => $user->phone,
             'district' => $user->district,

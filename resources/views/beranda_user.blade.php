@@ -18,7 +18,7 @@
 
 <body class="app-page user-home-page" data-page="user-home">
     <header class="app-header">
-        <a class="brand" href="beranda_user.html">EcoBank<span>.</span></a>
+        <a class="brand" href="index.html">EcoBank<span>.</span></a>
         <button class="menu-toggle" type="button" aria-label="Buka navigasi" aria-expanded="false">
             ☰
         </button>

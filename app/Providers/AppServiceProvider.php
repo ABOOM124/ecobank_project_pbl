@@ -35,7 +35,7 @@ class AppServiceProvider extends ServiceProvider
             $pendingTransactionCount = 0;
 
             if ($user?->role === 'admin') {
-                $pendingTransactionCount = (int) DB::table('transactions')
+                $pendingTransactionCount = (int) DB::table('Transaksi')
                     ->whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])
                     ->selectRaw('COUNT(DISTINCT COALESCE(request_group_code, transaction_code)) AS aggregate')
                     ->value('aggregate');

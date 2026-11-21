@@ -110,7 +110,7 @@
             </div>
         </section>
     </main>
-    <script src="auth.js?v=auth-form-2"></script>
+    <script src="auth.js?v=auth-form-3"></script>
 </body>
 
 </html>

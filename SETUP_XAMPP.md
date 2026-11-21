@@ -1,52 +1,89 @@
-# Menjalankan EcoBank Laravel dengan XAMPP
+# Menjalankan EcoBank di Windows/XAMPP
 
-EcoBank sekarang menggunakan Laravel 12, Blade, Eloquent, sesi Laravel, dan MySQL XAMPP. PHP 8.2 atau lebih baru serta Composer diperlukan.
+Panduan ini mencakup instalasi baru dengan database kosong dan penggunaan database yang sudah berisi data. Aplikasi memakai Laravel 12, PHP 8.2+, Composer 2, serta MySQL/MariaDB.
 
-## Persiapan
+## 1. Siapkan perangkat
 
-1. Nyalakan **MySQL** dari XAMPP Control Panel.
-2. Buat database bernama `ecobank` di phpMyAdmin jika belum ada.
-3. Dari folder proyek, jalankan:
+1. Pasang XAMPP dengan PHP 8.2 atau lebih baru dan pastikan ekstensi `pdo_mysql` aktif.
+2. Pasang Composer 2.
+3. Buka XAMPP Control Panel dan nyalakan **MySQL**.
+4. Buka terminal di folder repository. Pastikan `php -v` dan `composer --version` berhasil. Jika `php` tidak ditemukan, tambahkan folder PHP XAMPP (umumnya `C:\xampp\php`) ke `PATH`, lalu buka terminal baru.
+
+## 2. Siapkan konfigurasi aplikasi
+
+Jangan menimpa `.env` yang sudah ada. Di PowerShell, salin konfigurasi contoh hanya jika belum ada, lalu pasang dependency:
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 composer install
+```
+
+Untuk instalasi database baru, buat application key saat `.env` baru dibuat:
+
+```powershell
 php artisan key:generate
+```
+
+Periksa `.env` dan sesuaikan `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` dengan MySQL lokal. Nilai default contoh adalah `127.0.0.1:3306`, database `ecobank`, user `root`, tanpa password.
+
+## 3. Instalasi database baru
+
+Di phpMyAdmin, buat database kosong bernama `ecobank` dengan collation `utf8mb4_unicode_ci` (atau gunakan nama yang sama dengan `DB_DATABASE` di `.env`). Pastikan database ini memang kosong untuk instalasi baru.
+
+Jalankan migration dan data awal:
+
+```powershell
+php artisan config:clear
 php artisan migrate --seed
 ```
 
-Jika database MySQL memakai port, username, atau password berbeda, sesuaikan `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` di `.env`. Migration memanfaatkan tabel EcoBank yang sudah ada, menambahkan kolom role/relasi yang diperlukan, dan tidak menghapus data lama.
+Seeder mengisi katalog awal jenis dan harga sampah. Migration membuat tabel aplikasi, mengatur relasi, dan memindahkan struktur legacy ke tabel ERD. Tidak ada akun admin default; daftar akun melalui halaman aplikasi, lalu ikuti bagian **Membuat akun admin**.
 
-## Jalankan aplikasi
+> **Penting untuk database yang sudah ada:** buat ekspor/backup terlebih dahulu. Migration pemindahan ERD dapat menghapus tabel legacy setelah menyalin datanya. Jangan jalankan `migrate:fresh` pada database yang berisi data karena perintah itu menghapus seluruh tabel.
+
+## 4. Memakai database dari komputer lain
+
+Git menyimpan kode dan migration, bukan data MySQL. Untuk memindahkan akun, setoran, dan saldo dari komputer lama:
+
+1. Di komputer lama, ekspor database `ecobank` melalui phpMyAdmin (**Export → Quick → SQL**) dan pindahkan file `.sql` secara aman.
+2. Di komputer baru, buat database kosong dengan nama yang sama, lalu impor file SQL melalui phpMyAdmin (**Import**).
+3. Konfigurasikan `.env` agar menunjuk ke database hasil impor. Jangan jalankan `migrate:fresh`.
+4. Jika kode aplikasi lebih baru daripada database yang diimpor, backup database dahulu, lalu jalankan `php artisan migrate --seed`.
+
+Jangan commit file ekspor database atau `.env` ke GitHub: keduanya dapat berisi data pribadi atau rahasia. Untuk database baru, buat `APP_KEY` sendiri. Untuk database hasil impor, pertahankan `APP_KEY` dari komputer asal dengan memindahkannya secara aman; aplikasi menggunakannya untuk mengenkripsi data rekening. Semua aplikasi yang menggunakan database yang sama harus memakai key yang sama. Jangan membuat key baru untuk database yang sudah berisi data terenkripsi.
+
+## 5. Jalankan aplikasi
 
 ```powershell
 php artisan serve
 ```
 
-Buka `http://127.0.0.1:8000`. Gunakan URL ini, bukan membuka file HTML langsung. Halaman aplikasi disajikan melalui route Laravel dan view Blade.
+Buka `http://127.0.0.1:8000` di browser. Jangan membuka file Blade/HTML langsung dari Explorer. Aset aplikasi runtime sudah disimpan di `public/`; instalasi Node/npm tidak diperlukan untuk menjalankan aplikasi.
 
-## Akun admin
+## Membuat akun admin
 
-Daftarkan akun melalui halaman masuk/daftar. Setelah itu, ubah role akun tersebut melalui phpMyAdmin:
+Daftarkan akun biasa melalui halaman masuk/daftar. Di phpMyAdmin, jalankan SQL berikut dengan email akun tersebut untuk mengubah rolenya dan membuat profil pengurus:
 
 ```sql
-UPDATE users SET role = 'admin' WHERE email = 'email-admin@contoh.com';
+UPDATE `user` SET `Role` = 'admin' WHERE `Email` = 'email-admin@contoh.com';
+
+INSERT INTO `Pengurus` (`ID_Pengurus`, `ID_User`, `Nama`, `Email`, `Password`, `Role`)
+SELECT `ID_User`, `ID_User`, `Nama`, `Email`, `Password`, 'admin'
+FROM `user`
+WHERE `Email` = 'email-admin@contoh.com'
+ON DUPLICATE KEY UPDATE
+    `Nama` = VALUES(`Nama`),
+    `Email` = VALUES(`Email`),
+    `Password` = VALUES(`Password`),
+    `Role` = 'admin';
 ```
 
-Keluar lalu masuk kembali setelah mengubah role. Akun baru selalu ber-role `user`.
+Keluar lalu masuk kembali agar role baru diterapkan.
 
-## Endpoint utama
+## Pengujian
 
-| Metode | URL                      | Kegunaan                                |
-| ------ | ------------------------ | --------------------------------------- |
-| GET    | `/api/prices`            | Daftar harga aktif                      |
-| POST   | `/api/prices`            | Tambah harga (admin)                    |
-| PUT    | `/api/prices/{id}`       | Ubah harga (admin)                      |
-| DELETE | `/api/prices/{id}`       | Hapus jenis yang belum dipakai          |
-| GET    | `/api/transactions`      | Riwayat akun atau semua transaksi admin |
-| POST   | `/api/transactions`      | Ajukan setoran pengguna                 |
-| PUT    | `/api/transactions/{id}` | Setujui/batalkan transaksi (admin)      |
-| POST   | `/api/auth`              | Daftar, masuk, atau keluar              |
-| GET    | `/api/auth/me`           | Memeriksa sesi                          |
+Jalankan test suite tanpa menyentuh database MySQL lokal:
 
-Nilai transaksi dihitung server dari harga aktif. Pengguna hanya dapat melihat transaksinya sendiri; perubahan harga dan keputusan transaksi memerlukan akun admin.
+```powershell
+php artisan test
+```

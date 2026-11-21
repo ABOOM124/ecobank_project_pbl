@@ -29,7 +29,8 @@ class ProfileController extends Controller
         $user = $request->user();
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:254', Rule::unique('users', 'email')->ignore($user->id)],
+            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:254', Rule::unique('user', 'Email')->ignore($user->id, 'ID_User')],
             'phone' => ['required', 'string', 'min:8', 'max:20', 'regex:/^[0-9+() -]{8,20}$/'],
             'district' => ['required', Rule::in(self::DISTRICTS)],
             'password' => ['nullable', 'string', 'min:8', 'max:72'],
@@ -64,6 +65,7 @@ class ProfileController extends Controller
         return response()->json(['data' => [
             'id' => (int) $user->id,
             'name' => $user->name,
+            'address' => $user->address,
             'email' => $user->email,
             'phone' => $user->phone,
             'district' => $user->district,

@@ -119,7 +119,7 @@
         submitButton.disabled = true;
         submitButton.textContent = "Mendaftarkan...";
         try {
-            await sendAuthRequest({
+            const user = await sendAuthRequest({
                 action: "register",
                 name: registerForm.elements.name.value.trim(),
                 email: registerForm.elements.email.value.trim(),
@@ -128,10 +128,11 @@
                 password,
             });
 
-            registerForm.reset();
-            feedback.classList.add("is-success");
-            feedback.textContent =
-                "Pendaftaran berhasil. Data akunmu sudah tersimpan.";
+            window.location.assign(
+                user.role === "admin"
+                    ? "dashboard_bank_sampah.html"
+                    : "beranda_user.html",
+            );
         } catch (error) {
             showRequestError(error);
         } finally {
