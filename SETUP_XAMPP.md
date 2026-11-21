@@ -37,7 +37,7 @@ php artisan config:clear
 php artisan migrate --seed
 ```
 
-Seeder mengisi katalog awal jenis dan harga sampah. Migration membuat tabel aplikasi, mengatur relasi, dan memindahkan struktur legacy ke tabel ERD. Tidak ada akun admin default; daftar akun melalui halaman aplikasi, lalu ikuti bagian **Membuat akun admin**.
+Seeder mengisi katalog awal jenis dan harga sampah. Migration membuat tabel aplikasi, mengatur relasi, dan memindahkan data dari struktur legacy ke nama tabel Laravel (`users`, `managers`, `waste_types`, `transactions`, dan `transaction_details`). Tidak ada akun admin default; daftar akun melalui halaman aplikasi, lalu ikuti bagian **Membuat akun admin**.
 
 > **Penting untuk database yang sudah ada:** buat ekspor/backup terlebih dahulu. Migration pemindahan ERD dapat menghapus tabel legacy setelah menyalin datanya. Jangan jalankan `migrate:fresh` pada database yang berisi data karena perintah itu menghapus seluruh tabel.
 
@@ -65,17 +65,17 @@ Buka `http://127.0.0.1:8000` di browser. Jangan membuka file Blade/HTML langsung
 Daftarkan akun biasa melalui halaman masuk/daftar. Di phpMyAdmin, jalankan SQL berikut dengan email akun tersebut untuk mengubah rolenya dan membuat profil pengurus:
 
 ```sql
-UPDATE `user` SET `Role` = 'admin' WHERE `Email` = 'email-admin@contoh.com';
+UPDATE `users` SET `role` = 'admin' WHERE `email` = 'email-admin@contoh.com';
 
-INSERT INTO `Pengurus` (`ID_Pengurus`, `ID_User`, `Nama`, `Email`, `Password`, `Role`)
-SELECT `ID_User`, `ID_User`, `Nama`, `Email`, `Password`, 'admin'
-FROM `user`
-WHERE `Email` = 'email-admin@contoh.com'
+INSERT INTO `managers` (`id`, `user_id`, `name`, `email`, `password`, `role`)
+SELECT `id`, `id`, `name`, `email`, `password`, 'admin'
+FROM `users`
+WHERE `email` = 'email-admin@contoh.com'
 ON DUPLICATE KEY UPDATE
-    `Nama` = VALUES(`Nama`),
-    `Email` = VALUES(`Email`),
-    `Password` = VALUES(`Password`),
-    `Role` = 'admin';
+    `name` = VALUES(`name`),
+    `email` = VALUES(`email`),
+    `password` = VALUES(`password`),
+    `role` = 'admin';
 ```
 
 Keluar lalu masuk kembali agar role baru diterapkan.

@@ -22,7 +22,7 @@ Buka `http://127.0.0.1:8000`. Jalankan test suite dengan `php artisan test`.
 
 ## Database dan aset
 
-- `database/migrations/` mengatur skema dan memindahkan data legacy ke tabel ERD.
+- `database/migrations/` mengatur skema Laravel dan memindahkan data dari struktur legacy tanpa mengubah migration historis.
 - `database/seeders/WasteTypeSeeder.php` mengisi katalog awal jenis dan harga sampah.
 - CSS dan JavaScript yang digunakan aplikasi saat runtime berada di `public/`.
 - File `.env` menyimpan konfigurasi lokal dan tidak boleh dimasukkan ke Git.

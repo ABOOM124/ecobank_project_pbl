@@ -9,11 +9,11 @@ class AvailableBalanceService
 {
     public function forUser(int $userId): int
     {
-        $earned = DB::table('Transaksi')
-            ->join('Detail_Transaksi', 'Detail_Transaksi.ID_Transaksi', '=', 'Transaksi.ID_Transaksi')
-            ->where('Transaksi.ID_User', $userId)
-            ->where('Transaksi.status', 'approved')
-            ->sum('Detail_Transaksi.Subtotal');
+        $earned = DB::table('transactions')
+            ->join('transaction_details', 'transaction_details.transaction_id', '=', 'transactions.id')
+            ->where('transactions.user_id', $userId)
+            ->where('transactions.status', 'approved')
+            ->sum('transaction_details.subtotal');
         $reservedOrPaid = Withdrawal::query()
             ->where('user_id', $userId)
             ->whereIn('status', ['pending', 'approved', 'paid'])
@@ -24,8 +24,8 @@ class AvailableBalanceService
 
     public function syncStoredBalance(int $userId): void
     {
-        DB::table('user')->where('ID_User', $userId)->update([
-            'Total_Saldo' => $this->forUser($userId),
+        DB::table('users')->where('id', $userId)->update([
+            'total_balance' => $this->forUser($userId),
         ]);
     }
 }

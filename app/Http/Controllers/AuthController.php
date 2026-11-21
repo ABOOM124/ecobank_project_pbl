@@ -59,7 +59,7 @@ class AuthController extends Controller
 
         $credentials = $validator->validated();
         $credentials['email'] = mb_strtolower($credentials['email'], 'UTF-8');
-        $user = User::where('Email', $credentials['email'])->first();
+        $user = User::where('email', $credentials['email'])->first();
         if (! $user || ! Hash::check($credentials['password'], $user->getAuthPassword())) {
             return response()->json(['error' => 'Email atau password tidak sesuai.'], 401);
         }
@@ -75,7 +75,7 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:100'],
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:254', 'unique:user,Email'],
+            'email' => ['required', 'email', 'max:254', 'unique:users,email'],
             'phone' => ['required', 'string', 'min:8', 'max:20', 'regex:/^[0-9+() -]{8,20}$/'],
             'district' => ['required', Rule::in(self::DISTRICTS)],
             'password' => ['required', 'string', 'min:8', 'max:72'],
@@ -88,12 +88,10 @@ class AuthController extends Controller
         $data = $validator->validated();
         $data['email'] = mb_strtolower($data['email'], 'UTF-8');
         $data['address'] ??= $data['district'];
+        $data['role'] = 'user';
         if (strlen($data['password']) > 72) {
             return response()->json(['error' => 'Password maksimal 72 byte.'], 422);
         }
-        $data['password_hash'] = $data['password'];
-        unset($data['password']);
-
         $user = User::create($data);
         Auth::login($user);
         $request->session()->regenerate();

@@ -10,7 +10,7 @@ use Tests\TestCase;
 
 class EcoBankSchemaMigrationTest extends TestCase
 {
-    public function test_existing_data_is_moved_to_erd_tables_without_losing_accounting_values(): void
+    public function test_existing_data_is_moved_to_laravel_tables_without_losing_accounting_values(): void
     {
         config([
             'database.connections.schema_migration_test' => [
@@ -102,30 +102,32 @@ class EcoBankSchemaMigrationTest extends TestCase
 
             $migration = require database_path('migrations/2026_10_31_000003_move_ecobank_data_to_erd_tables.php');
             $migration->up();
+            $standardizeMigration = require database_path('migrations/2026_11_21_000001_standardize_ecobank_tables.php');
+            $standardizeMigration->up();
 
-            $this->assertDatabaseHas('user', [
-                'ID_User' => 1,
-                'Nama' => 'Eco Member',
-                'Alamat' => 'Jl. Melati',
-                'Password' => 'member-password-hash',
-                'Total_Saldo' => 10000,
+            $this->assertDatabaseHas('users', [
+                'id' => 1,
+                'name' => 'Eco Member',
+                'address' => 'Jl. Melati',
+                'password' => 'member-password-hash',
+                'total_balance' => 10000,
             ]);
-            $this->assertDatabaseHas('Pengurus', [
-                'ID_Pengurus' => 2,
-                'ID_User' => 2,
-                'Password' => 'admin-password-hash',
+            $this->assertDatabaseHas('managers', [
+                'id' => 2,
+                'user_id' => 2,
+                'password' => 'admin-password-hash',
             ]);
-            $this->assertDatabaseHas('Transaksi', [
-                'ID_Transaksi' => 4,
-                'ID_User' => 1,
-                'ID_Pengurus' => 2,
+            $this->assertDatabaseHas('transactions', [
+                'id' => 4,
+                'user_id' => 1,
+                'manager_id' => 2,
                 'status' => 'approved',
             ]);
-            $this->assertDatabaseHas('Detail_Transaksi', [
-                'ID_Detail_Transaksi' => 4,
-                'ID_Sampah' => 3,
-                'Berat_Kg' => 2,
-                'Subtotal' => 13000,
+            $this->assertDatabaseHas('transaction_details', [
+                'id' => 4,
+                'waste_type_id' => 3,
+                'weight_kg' => 2,
+                'subtotal' => 13000,
             ]);
             $this->assertDatabaseHas('withdrawals', [
                 'id' => 5,
@@ -133,14 +135,14 @@ class EcoBankSchemaMigrationTest extends TestCase
                 'amount' => 3000,
             ]);
             app(WasteTypeSeeder::class)->run();
-            $this->assertDatabaseHas('Sampah', [
+            $this->assertDatabaseHas('waste_types', [
                 'category' => 'Kertas',
-                'Jenis_Sampah' => 'Kardus',
-                'Harga_Per_Kg' => 3800,
+                'name' => 'Kardus',
+                'price' => 3800,
             ]);
-            $this->assertFalse(Schema::hasTable('users'));
-            $this->assertFalse(Schema::hasTable('transactions'));
-            $this->assertFalse(Schema::hasTable('waste_types'));
+            foreach (['user', 'Pengurus', 'Sampah', 'Transaksi', 'Detail_Transaksi'] as $legacyTable) {
+                $this->assertFalse(Schema::hasTable($legacyTable));
+            }
         } finally {
             DB::setDefaultConnection($previousConnection);
             DB::purge('schema_migration_test');

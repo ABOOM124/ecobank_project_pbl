@@ -35,7 +35,7 @@ class Withdrawal extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'user_id', 'ID_User');
+        return $this->belongsTo(User::class);
     }
 
     protected static function booted(): void

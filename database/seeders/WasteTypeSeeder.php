@@ -41,8 +41,8 @@ class WasteTypeSeeder extends Seeder
         foreach ($categories as $category => $items) {
             foreach ($items as $name => $price) {
                 WasteType::firstOrCreate(
-                    ['category' => $category, 'Jenis_Sampah' => $name],
-                    ['name' => $name, 'price' => $price, 'is_active' => true],
+                    ['category' => $category, 'name' => $name],
+                    ['price' => $price, 'is_active' => true],
                 );
             }
         }
