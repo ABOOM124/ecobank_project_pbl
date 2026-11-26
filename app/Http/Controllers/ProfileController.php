@@ -30,7 +30,7 @@ class ProfileController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:100'],
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:254', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['required', 'email', 'max:254', Rule::unique('user', 'Email')->ignore($user->id, 'ID_User')],
             'phone' => ['required', 'string', 'min:8', 'max:20', 'regex:/^[0-9+() -]{8,20}$/'],
             'district' => ['required', Rule::in(self::DISTRICTS)],
             'password' => ['nullable', 'string', 'min:8', 'max:72'],
@@ -55,9 +55,10 @@ class ProfileController extends Controller
         $data['email'] = mb_strtolower($data['email'], 'UTF-8');
         unset($data['currentPassword']);
 
-        if (! filled($data['password'] ?? null)) {
-            unset($data['password']);
+        if (filled($data['password'] ?? null)) {
+            $data['password_hash'] = $data['password'];
         }
+        unset($data['password']);
 
         $user->update($data);
 

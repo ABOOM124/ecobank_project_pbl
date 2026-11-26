@@ -2,78 +2,176 @@
 
 namespace App\Models;
 
-use App\Services\AvailableBalanceService;
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\Hash;
 
 class User extends Authenticatable
 {
+    protected $table = 'user';
+
+    protected $primaryKey = 'ID_User';
+
+    public const UPDATED_AT = null;
+
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var list<string>
+     */
     protected $fillable = [
         'name',
         'address',
         'email',
         'phone',
         'district',
-        'password',
+        'password_hash',
         'role',
         'payout_bank',
         'payout_account_number',
         'payout_account_name',
-        'total_balance',
+        'Total_Saldo',
     ];
 
+    /**
+     * The attributes that should be hidden for serialization.
+     *
+     * @var list<string>
+     */
     protected $hidden = [
-        'password',
+        'Password',
+        'password_hash',
         'remember_token',
         'payout_bank',
         'payout_account_number',
         'payout_account_name',
     ];
 
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
-            'password' => 'hashed',
-            'total_balance' => 'decimal:2',
+            'Password' => 'hashed',
+            'Total_Saldo' => 'decimal:2',
             'payout_account_number' => 'encrypted',
             'payout_account_name' => 'encrypted',
         ];
     }
 
-    public function transactions(): HasMany
+    public function getAuthPasswordName(): string
     {
-        return $this->hasMany(Transaction::class);
+        return 'Password';
     }
 
-    public function manager(): HasOne
+    public function getIdAttribute(): ?int
     {
-        return $this->hasOne(Manager::class);
+        return isset($this->attributes['ID_User']) ? (int) $this->attributes['ID_User'] : null;
+    }
+
+    public function getNameAttribute(): ?string
+    {
+        return $this->attributes['Nama'] ?? null;
+    }
+
+    public function setNameAttribute(string $value): void
+    {
+        $this->attributes['Nama'] = $value;
+    }
+
+    public function getAddressAttribute(): ?string
+    {
+        return $this->attributes['Alamat'] ?? null;
+    }
+
+    public function setAddressAttribute(?string $value): void
+    {
+        $this->attributes['Alamat'] = $value;
+    }
+
+    public function getEmailAttribute(): ?string
+    {
+        return $this->attributes['Email'] ?? null;
+    }
+
+    public function setEmailAttribute(string $value): void
+    {
+        $this->attributes['Email'] = $value;
+    }
+
+    public function getPasswordHashAttribute(): ?string
+    {
+        return $this->attributes['Password'] ?? null;
+    }
+
+    public function setPasswordHashAttribute(string $value): void
+    {
+        $this->attributes['Password'] = Hash::isHashed($value) ? $value : Hash::make($value);
+    }
+
+    public function getPhoneAttribute(): ?string
+    {
+        return $this->attributes['Phone'] ?? null;
+    }
+
+    public function setPhoneAttribute(?string $value): void
+    {
+        $this->attributes['Phone'] = $value;
+    }
+
+    public function getDistrictAttribute(): ?string
+    {
+        return $this->attributes['District'] ?? null;
+    }
+
+    public function setDistrictAttribute(?string $value): void
+    {
+        $this->attributes['District'] = $value;
+    }
+
+    public function getRoleAttribute(): string
+    {
+        return $this->attributes['Role'] ?? 'user';
+    }
+
+    public function setRoleAttribute(string $value): void
+    {
+        $this->attributes['Role'] = $value;
+    }
+
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(Transaction::class, 'ID_User', 'ID_User');
+    }
+
+    public function getTotalSaldoAttribute(): float
+    {
+        return (float) ($this->attributes['Total_Saldo'] ?? 0);
     }
 
     protected static function booted(): void
     {
         static::saved(function (User $user): void {
             if ($user->role !== 'admin') {
-                Manager::where('user_id', $user->id)->delete();
+                Pengurus::where('ID_User', $user->id)->delete();
 
                 return;
             }
 
-            Manager::updateOrCreate(
-                ['user_id' => $user->id],
+            Pengurus::updateOrCreate(
+                ['ID_User' => $user->id],
                 [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'password' => $user->getAuthPassword(),
-                    'role' => $user->role,
+                    'ID_Pengurus' => $user->id,
+                    'Nama' => $user->name,
+                    'Email' => $user->email,
+                    'Password' => $user->getAttributes()['Password'],
+                    'Role' => $user->role,
                 ],
             );
-        });
-
-        static::saved(function (User $user): void {
-            app(AvailableBalanceService::class)->syncStoredBalance((int) $user->id);
         });
     }
 }

@@ -12,25 +12,25 @@ class MonthlyRankingService
         $periodEnd = $periodStart->copy()->addMonth();
         $activeStatuses = ['pending', 'pickup_confirmed', 'weighing'];
         $eligibleTransactions = static function () use ($periodStart, $periodEnd, $activeStatuses) {
-            return DB::table('transactions')
-                ->join('users', 'users.id', '=', 'transactions.user_id')
-                ->join('transaction_details as details', 'details.transaction_id', '=', 'transactions.id')
-                ->where('users.role', 'user')
+            return DB::table('Transaksi as transactions')
+                ->join('user as users', 'users.ID_User', '=', 'transactions.ID_User')
+                ->join('Detail_Transaksi as details', 'details.ID_Transaksi', '=', 'transactions.ID_Transaksi')
+                ->where('users.Role', 'user')
                 ->whereIn('transactions.status', [...$activeStatuses, 'approved'])
-                ->where('transactions.created_at', '>=', $periodStart)
-                ->where('transactions.created_at', '<', $periodEnd);
+                ->where('transactions.Tanggal', '>=', $periodStart)
+                ->where('transactions.Tanggal', '<', $periodEnd);
         };
 
         $rankings = $eligibleTransactions()
             ->select(
-                'users.id',
-                'users.name',
-                DB::raw('SUM(details.weight_kg) AS weight_kg'),
-                DB::raw("SUM(CASE WHEN transactions.status <> 'approved' THEN details.weight_kg ELSE 0 END) AS pending_weight_kg"),
+                'users.ID_User AS id',
+                'users.Nama AS name',
+                DB::raw('SUM(details.Berat_Kg) AS weight_kg'),
+                DB::raw("SUM(CASE WHEN transactions.status <> 'approved' THEN details.Berat_Kg ELSE 0 END) AS pending_weight_kg"),
             )
-            ->groupBy('users.id', 'users.name')
+            ->groupBy('users.ID_User', 'users.Nama')
             ->orderByDesc('weight_kg')
-            ->orderBy('users.name')
+            ->orderBy('users.Nama')
             ->limit(100)
             ->get()
             ->values()
@@ -53,11 +53,11 @@ class MonthlyRankingService
             });
 
         $wasteRankings = $eligibleTransactions()
-            ->join('waste_types', 'waste_types.id', '=', 'details.waste_type_id')
-            ->select('waste_types.name', DB::raw('SUM(details.weight_kg) AS weight_kg'))
-            ->groupBy('waste_types.name')
+            ->join('Sampah as waste_types', 'waste_types.ID_Sampah', '=', 'details.ID_Sampah')
+            ->select('waste_types.Jenis_Sampah AS name', DB::raw('SUM(details.Berat_Kg) AS weight_kg'))
+            ->groupBy('waste_types.Jenis_Sampah')
             ->orderByDesc('weight_kg')
-            ->orderBy('waste_types.name')
+            ->orderBy('waste_types.Jenis_Sampah')
             ->limit(4)
             ->get()
             ->map(function (object $entry): array {
@@ -70,19 +70,19 @@ class MonthlyRankingService
                 ];
             });
 
-        $totalContributors = $eligibleTransactions()->distinct()->count('users.id');
-        $totalWeight = (float) $eligibleTransactions()->sum('details.weight_kg');
-        $materialCount = $eligibleTransactions()->distinct()->count('details.waste_type_id');
+        $totalContributors = $eligibleTransactions()->distinct()->count('users.ID_User');
+        $totalWeight = (float) $eligibleTransactions()->sum('details.Berat_Kg');
+        $materialCount = $eligibleTransactions()->distinct()->count('details.ID_Sampah');
         $highestWeight = (float) ($rankings->first()['weight'] ?? 0);
         $currentUserWeight = $userId === null
             ? 0.0
-            : (float) $eligibleTransactions()->where('transactions.user_id', $userId)->sum('details.weight_kg');
+            : (float) $eligibleTransactions()->where('transactions.ID_User', $userId)->sum('details.Berat_Kg');
         $currentUserPendingWeight = $userId === null
             ? 0.0
             : (float) $eligibleTransactions()
-                ->where('transactions.user_id', $userId)
+                ->where('transactions.ID_User', $userId)
                 ->whereIn('transactions.status', $activeStatuses)
-                ->sum('details.weight_kg');
+                ->sum('details.Berat_Kg');
         $currentUserRanking = $rankings->firstWhere('id', $userId);
 
         return [

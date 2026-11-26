@@ -21,24 +21,24 @@ class TransactionController extends Controller
             return response()->json(['error' => 'Silakan masuk ke akun EcoBank terlebih dahulu.'], 401);
         }
 
-        $query = Transaction::with(['detail', 'wasteType', 'user'])->latest();
-        $summaryQuery = DB::table('transactions');
+        $query = Transaction::with(['wasteType', 'user'])->latest();
+        $summaryQuery = DB::table('Transaksi as transactions');
         if ($request->user()->role !== 'admin') {
-            $query->where('user_id', $request->user()->id);
-            $summaryQuery->where('transactions.user_id', $request->user()->id);
+            $query->where('ID_User', $request->user()->id);
+            $summaryQuery->where('transactions.ID_User', $request->user()->id);
         }
 
         $transactions = $query->get()
             ->map(fn (Transaction $transaction): array => $this->present($transaction));
         $approvedTransactions = (clone $summaryQuery)
-            ->join('transaction_details as details', 'details.transaction_id', '=', 'transactions.id')
+            ->join('Detail_Transaksi as details', 'details.ID_Transaksi', '=', 'transactions.ID_Transaksi')
             ->where('transactions.status', 'approved');
-        $grossBalance = (int) (clone $approvedTransactions)->sum('details.subtotal');
+        $grossBalance = (int) (clone $approvedTransactions)->sum('details.Subtotal');
         $summary = [
             'balance' => $request->user()->role === 'user'
                 ? $availableBalance->forUser((int) $request->user()->id)
                 : $grossBalance,
-            'approvedWeight' => (float) (clone $approvedTransactions)->sum('details.weight_kg'),
+            'approvedWeight' => (float) (clone $approvedTransactions)->sum('details.Berat_Kg'),
             'pendingCount' => (clone $summaryQuery)
                 ->whereIn('transactions.status', ['pending', 'pickup_confirmed', 'weighing'])
                 ->count(),
@@ -78,15 +78,15 @@ class TransactionController extends Controller
         $chartEnd = $period === '12m'
             ? $monthStart->copy()->addMonth()
             : $today->copy()->addDay()->startOfDay();
-        $approved = DB::table('transactions')
-            ->join('transaction_details as details', 'details.transaction_id', '=', 'transactions.id')
+        $approved = DB::table('Transaksi as transactions')
+            ->join('Detail_Transaksi as details', 'details.ID_Transaksi', '=', 'transactions.ID_Transaksi')
             ->where('transactions.status', 'approved');
-        $weightsByDate = DB::table('transactions')
-            ->join('transaction_details as details', 'details.transaction_id', '=', 'transactions.id')
+        $weightsByDate = DB::table('Transaksi as transactions')
+            ->join('Detail_Transaksi as details', 'details.ID_Transaksi', '=', 'transactions.ID_Transaksi')
             ->where('transactions.status', 'approved')
-            ->where('transactions.created_at', '>=', $chartStart)
-            ->where('transactions.created_at', '<', $chartEnd)
-            ->selectRaw('DATE(transactions.created_at) AS day, SUM(details.weight_kg) AS weight')
+            ->where('transactions.Tanggal', '>=', $chartStart)
+            ->where('transactions.Tanggal', '<', $chartEnd)
+            ->selectRaw('DATE(transactions.Tanggal) AS day, SUM(details.Berat_Kg) AS weight')
             ->groupBy('day')
             ->pluck('weight', 'day');
         $chartWeights = collect();
@@ -125,17 +125,17 @@ class TransactionController extends Controller
 
         return response()->json(['data' => [
             'totalTransactions' => Transaction::count(),
-            'totalMembers' => User::where('role', 'user')->count(),
+            'totalMembers' => User::where('Role', 'user')->count(),
             'pendingTransactions' => Transaction::whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])->count(),
-            'totalWeight' => (float) (clone $approved)->sum('details.weight_kg'),
-            'totalValue' => (int) (clone $approved)->sum('details.subtotal'),
+            'totalWeight' => (float) (clone $approved)->sum('details.Berat_Kg'),
+            'totalValue' => (int) (clone $approved)->sum('details.Subtotal'),
             'monthlyWeight' => (float) (clone $approved)
-                ->where('transactions.created_at', '>=', $monthStart)
-                ->where('transactions.created_at', '<', $nextMonth)
-                ->sum('details.weight_kg'),
+                ->where('transactions.Tanggal', '>=', $monthStart)
+                ->where('transactions.Tanggal', '<', $nextMonth)
+                ->sum('details.Berat_Kg'),
             'monthlyTransactions' => (clone $approved)
-                ->where('transactions.created_at', '>=', $monthStart)
-                ->where('transactions.created_at', '<', $nextMonth)
+                ->where('transactions.Tanggal', '>=', $monthStart)
+                ->where('transactions.Tanggal', '<', $nextMonth)
                 ->count(),
             'chartWeights' => $chartWeights,
             'chartPeriod' => $period,
@@ -164,7 +164,7 @@ class TransactionController extends Controller
         $transactions = DB::transaction(function () use ($request, $data, $groupCode): array|JsonResponse {
             $wasteTypeIds = $data['wasteTypeIds'] ?? [$data['wasteTypeId']];
             $wasteTypes = WasteType::where('is_active', true)
-                ->whereIn('id', $wasteTypeIds)
+                ->whereIn('ID_Sampah', $wasteTypeIds)
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
@@ -176,24 +176,20 @@ class TransactionController extends Controller
                 ->map(function (int $wasteTypeId) use ($request, $data, $wasteTypes, $groupCode): Transaction {
                     $wasteType = $wasteTypes->get($wasteTypeId);
 
-                    $transaction = Transaction::create([
+                    return Transaction::create([
                         'transaction_code' => 'EB-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
                         'request_group_code' => $groupCode,
                         'customer_name' => $request->user()->name,
                         'user_id' => $request->user()->id,
-                        'delivery_method' => $data['deliveryMethod'],
-                        'pickup_address' => $data['deliveryMethod'] === 'pickup' ? $data['pickupAddress'] : null,
-                        'process_stage' => 'requested',
-                        'status' => 'pending',
-                    ]);
-                    $transaction->detail()->create([
                         'waste_type_id' => $wasteType->id,
                         'weight_kg' => 0,
+                        'total_value' => 0,
+                        'delivery_method' => $data['deliveryMethod'],
+                        'pickup_address' => $data['deliveryMethod'] === 'pickup' ? $data['pickupAddress'] : null,
                         'unit_price' => $wasteType->price,
-                        'subtotal' => 0,
-                    ]);
-
-                    return $transaction->load(['detail', 'wasteType', 'user']);
+                        'process_stage' => 'requested',
+                        'status' => 'pending',
+                    ])->load(['wasteType', 'user']);
                 })
                 ->all();
         });
@@ -241,7 +237,7 @@ class TransactionController extends Controller
         }
 
         return DB::transaction(function () use ($id, $validator, $request, $isUser): JsonResponse {
-            $transaction = Transaction::with(['detail', 'wasteType'])->lockForUpdate()->find($id);
+            $transaction = Transaction::with('wasteType')->lockForUpdate()->find($id);
             if (! ($transaction instanceof Transaction)) {
                 return response()->json(['error' => 'Transaksi tidak ditemukan.'], 404);
             }
@@ -253,7 +249,7 @@ class TransactionController extends Controller
             $action = $data['action'];
             $groupTransactions = collect([$transaction]);
             if ($transaction->request_group_code && ($request->user()->role === 'admin' || $action === 'cancel')) {
-                $groupTransactions = Transaction::with(['detail', 'wasteType'])
+                $groupTransactions = Transaction::with('wasteType')
                     ->where('request_group_code', $transaction->request_group_code)
                     ->lockForUpdate()
                     ->get();
@@ -277,33 +273,29 @@ class TransactionController extends Controller
                     return response()->json(['error' => 'Jenis sampah tidak ditemukan atau sudah tidak aktif.'], 422);
                 }
 
-                $transaction->detail()->update([
+                $transaction->update([
                     'waste_type_id' => $wasteType->id,
                     'weight_kg' => 0,
+                    'total_value' => 0,
                     'unit_price' => $wasteType->price,
-                    'subtotal' => 0,
-                ]);
-                $transaction->update([
                     'delivery_method' => $data['deliveryMethod'],
                     'pickup_address' => $data['deliveryMethod'] === 'pickup' ? $data['pickupAddress'] : null,
                 ]);
                 if ($transaction->request_group_code) {
                     Transaction::where('request_group_code', $transaction->request_group_code)
-                        ->whereKeyNot($transaction->id)
+                        ->where('ID_Transaksi', '!=', $transaction->id)
                         ->update([
                             'delivery_method' => $data['deliveryMethod'],
                             'pickup_address' => $data['deliveryMethod'] === 'pickup' ? $data['pickupAddress'] : null,
                         ]);
                 }
 
-                $transaction->load('detail');
-
                 return response()->json(['data' => [
                     'id' => $id,
                     'status' => $transaction->status,
                     'stage' => $transaction->process_stage,
-                    'weight' => (float) $transaction->detail->weight_kg,
-                    'value' => (int) $transaction->detail->subtotal,
+                    'weight' => (float) $transaction->weight_kg,
+                    'value' => (int) $transaction->total_value,
                 ]]);
             }
 
@@ -353,22 +345,19 @@ class TransactionController extends Controller
 
                 foreach ($groupTransactions as $item) {
                     $weight = (float) $actualWeights[$item->id];
-                    $unitPrice = $item->detail->unit_price ?? $item->wasteType->price;
-                    $item->detail()->update([
-                        'weight_kg' => $weight,
-                        'unit_price' => $unitPrice,
-                        'subtotal' => (int) round($weight * $unitPrice),
-                    ]);
+                    $unitPrice = $item->unit_price ?? $item->wasteType->price;
                     $item->update([
                         'process_stage' => 'completed',
                         'status' => 'approved',
-                        'manager_id' => $request->user()->id,
+                        'managed_by' => $request->user()->id,
+                        'weight_kg' => $weight,
+                        'total_value' => (int) round($weight * $unitPrice),
                     ]);
                 }
             } else {
                 $updates = ['process_stage' => $nextStage];
                 if (! $isUser) {
-                    $updates['manager_id'] = $request->user()->id;
+                    $updates['managed_by'] = $request->user()->id;
                 }
                 if ($action === 'cancel') {
                     $updates['status'] = 'cancelled';
@@ -378,13 +367,12 @@ class TransactionController extends Controller
                 }
             }
 
-            $groupTransactions->each(fn (Transaction $item) => $item->load('detail'));
             $items = $groupTransactions->map(fn (Transaction $item): array => [
                 'id' => (int) $item->id,
                 'status' => $item->status,
                 'stage' => $item->process_stage,
-                'weight' => (float) $item->detail->weight_kg,
-                'value' => (int) $item->detail->subtotal,
+                'weight' => (float) $item->weight_kg,
+                'value' => (int) $item->total_value,
             ])->values();
 
             return response()->json(['data' => $items->first(), 'items' => $items]);
@@ -393,8 +381,6 @@ class TransactionController extends Controller
 
     private function present(Transaction $transaction): array
     {
-        $transaction->loadMissing(['detail', 'wasteType', 'user']);
-
         return [
             'id' => $transaction->transaction_code,
             'dbId' => (int) $transaction->id,
@@ -402,13 +388,13 @@ class TransactionController extends Controller
             'groupId' => $transaction->request_group_code ?? $transaction->transaction_code,
             'name' => $transaction->customer_name,
             'waste' => $transaction->wasteType->category,
-            'wasteTypeId' => (int) $transaction->detail->waste_type_id,
+            'wasteTypeId' => (int) $transaction->waste_type_id,
             'detail' => $transaction->wasteType->name,
-            'weight' => (float) $transaction->detail->weight_kg,
-            'value' => (int) $transaction->detail->subtotal,
+            'weight' => (float) $transaction->weight_kg,
+            'value' => (int) $transaction->total_value,
             'deliveryMethod' => $transaction->delivery_method ?? 'self_delivery',
             'pickupAddress' => $transaction->pickup_address,
-            'unitPrice' => (int) ($transaction->detail->unit_price ?? $transaction->wasteType->price),
+            'unitPrice' => (int) ($transaction->unit_price ?? $transaction->wasteType->price),
             'userPhone' => $transaction->user?->phone,
             'userDistrict' => $transaction->user?->district,
             'date' => $transaction->created_at->format('d M Y'),

@@ -22,7 +22,8 @@ Buka `http://127.0.0.1:8000`. Jalankan test suite dengan `php artisan test`.
 
 ## Database dan aset
 
-- `database/migrations/` mengatur skema Laravel dan memindahkan data dari struktur legacy tanpa mengubah migration historis.
+- `database/migrations/` membuat skema akhir aplikasi secara langsung untuk instalasi baru.
 - `database/seeders/WasteTypeSeeder.php` mengisi katalog awal jenis dan harga sampah.
 - CSS dan JavaScript yang digunakan aplikasi saat runtime berada di `public/`.
 - File `.env` menyimpan konfigurasi lokal dan tidak boleh dimasukkan ke Git.
+"# ecobank_project_pbl" 

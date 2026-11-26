@@ -17,7 +17,7 @@ class WasteTypeController extends Controller
     {
         return response()->json([
             'data' => WasteType::query()->where('is_active', true)
-                ->orderBy('category')->orderBy('name')->get()
+                ->orderBy('category')->orderBy('Jenis_Sampah')->get()
                 ->map(fn (WasteType $item): array => $this->present($item)),
         ]);
     }
@@ -34,7 +34,7 @@ class WasteTypeController extends Controller
         }
 
         if (WasteType::where('category', $data['category'])
-            ->where('name', $data['name'])->exists()) {
+            ->where('Jenis_Sampah', $data['name'])->exists()) {
             return response()->json(['error' => 'Jenis sampah tersebut sudah terdaftar.'], 409);
         }
 
@@ -60,7 +60,7 @@ class WasteTypeController extends Controller
         }
 
         $duplicate = WasteType::where('category', $data['category'])
-            ->where('name', $data['name'])->whereKeyNot($item->id)->exists();
+            ->where('Jenis_Sampah', $data['name'])->whereKeyNot($item->id)->exists();
         if ($duplicate) {
             return response()->json(['error' => 'Jenis sampah tersebut sudah terdaftar.'], 409);
         }
@@ -82,7 +82,7 @@ class WasteTypeController extends Controller
                 return response()->json(['error' => 'Jenis sampah tidak ditemukan.'], 404);
             }
 
-            $count = DB::table('transaction_details')->where('waste_type_id', $id)->count();
+            $count = DB::table('Detail_Transaksi')->where('ID_Sampah', $id)->count();
             if ($count > 0) {
                 return response()->json([
                     'error' => "{$item->name} tidak dapat dihapus karena sudah dipakai {$count} transaksi. Riwayat transaksi harus dipertahankan.",
