@@ -43,7 +43,7 @@ Route::middleware('auth')->group(function (): void {
 });
 
 Route::get('/api/auth/me', [AuthController::class, 'me']);
-Route::post('/api/auth', [AuthController::class, 'handle']);
+Route::post('/api/auth', [AuthController::class, 'handle'])->middleware('throttle:auth');
 Route::get('/api/rankings', [RankingController::class, 'data'])->name('api.rankings');
 Route::get('/api/withdrawals', [WithdrawalController::class, 'index'])->name('api.withdrawals');
 Route::post('/api/withdrawals', [WithdrawalController::class, 'store'])->name('api.withdrawals.store');

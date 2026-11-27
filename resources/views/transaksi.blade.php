@@ -129,7 +129,6 @@
                             <option value="all">Semua sampah</option>
                             <option>Plastik</option>
                             <option>Kertas</option>
-                            <option>Kardus</option>
                             <option>Kaca</option>
                             <option>Logam</option>
                         </select></label>

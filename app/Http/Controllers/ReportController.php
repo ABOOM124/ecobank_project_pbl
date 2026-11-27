@@ -137,13 +137,13 @@ class ReportController extends Controller
             $transactions->chunkById(500, function ($rows) use ($stream): void {
                 foreach ($rows as $transaction) {
                     fputcsv($stream, [
-                        $transaction->transaction_code,
-                        $transaction->customer_name,
-                        $transaction->waste_name,
-                        $transaction->waste_category,
+                        $this->safeCsvText($transaction->transaction_code),
+                        $this->safeCsvText($transaction->customer_name),
+                        $this->safeCsvText($transaction->waste_name),
+                        $this->safeCsvText($transaction->waste_category),
                         $transaction->weight_kg,
                         $transaction->total_value,
-                        $transaction->status,
+                        $this->safeCsvText($transaction->status),
                         $transaction->created_at,
                     ]);
                 }
@@ -153,6 +153,20 @@ class ReportController extends Controller
         }, "laporan-ecobank-{$month}.csv", [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    private function safeCsvText(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $startsWithFormula = preg_match('/^[\p{Z}\x00-\x20\x{FEFF}]*[=+\-@]/u', $value);
+        if ($startsWithFormula !== 0 || str_starts_with($value, "\t") || str_starts_with($value, "\r")) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     private function period(Request $request): array

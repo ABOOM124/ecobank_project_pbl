@@ -783,6 +783,8 @@ class EcoBankFlowTest extends TestCase
             ->assertSee('Saldo tersedia')
             ->assertSee('Riwayat penarikan')
             ->assertSee('Kembali ke beranda')
+            ->assertSee('Biaya admin')
+            ->assertDontSee('Rp 2.500')
             ->assertDontSee('href="penarikan_saldo.html"', false)
             ->assertDontSee('penarikan_admin.html');
 
@@ -1221,6 +1223,7 @@ class EcoBankFlowTest extends TestCase
         $member = $this->makeUser('erd-member@example.test');
         $member->update(['address' => 'Jl. Melati No. 10']);
         $admin = $this->makeUser('erd-admin@example.test', 'admin');
+        $pengurusId = $admin->ensurePengurusId();
         $wasteType = WasteType::create([
             'name' => 'Botol plastik',
             'category' => 'Plastik',
@@ -1232,7 +1235,7 @@ class EcoBankFlowTest extends TestCase
             'request_group_code' => 'EBG-ERD-TEST',
             'customer_name' => $member->name,
             'user_id' => $member->id,
-            'managed_by' => $admin->id,
+            'managed_by' => $pengurusId,
             'waste_type_id' => $wasteType->id,
             'weight_kg' => 2,
             'total_value' => 13000,
@@ -1244,7 +1247,7 @@ class EcoBankFlowTest extends TestCase
             'request_group_code' => 'EBG-ERD-TEST',
             'customer_name' => $member->name,
             'user_id' => $member->id,
-            'managed_by' => $admin->id,
+            'managed_by' => $pengurusId,
             'waste_type_id' => $wasteType->id,
             'weight_kg' => 0,
             'total_value' => 0,
@@ -1264,14 +1267,14 @@ class EcoBankFlowTest extends TestCase
             'Role' => 'admin',
         ]);
         $this->assertDatabaseHas('Pengurus', [
-            'ID_Pengurus' => $admin->id,
+            'ID_Pengurus' => $pengurusId,
             'ID_USER' => $admin->id,
             'Role' => 'admin',
         ]);
         $this->assertDatabaseHas('Transaksi', [
             'ID_Transaksi' => $transaction->id,
             'ID_USER' => $member->id,
-            'ID_Pengurus' => $admin->id,
+            'ID_Pengurus' => $pengurusId,
         ]);
         $this->assertDatabaseHas('Sampah', [
             'ID_Sampah' => $wasteType->id,
@@ -1291,6 +1294,144 @@ class EcoBankFlowTest extends TestCase
             1,
             DB::table('Detail_Transaksi')->where('ID_Transaksi', $transaction->id)->count(),
         );
+    }
+
+    public function test_admin_promoted_in_db_or_with_offset_pengurus_id_can_manage_transactions(): void
+    {
+        $member = $this->makeUser('fk-member@example.test');
+        $promotedAdmin = $this->makeUser('fk-admin@example.test');
+        DB::table('user')->where('ID_User', $promotedAdmin->id)->update(['Role' => 'admin']);
+        $promotedAdmin->refresh();
+
+        $this->assertDatabaseMissing('Pengurus', ['ID_User' => $promotedAdmin->id]);
+
+        $wasteType = WasteType::create([
+            'name' => 'Botol plastik',
+            'category' => 'Plastik',
+            'price' => 6500,
+            'is_active' => true,
+        ]);
+        $transaction = Transaction::create([
+            'transaction_code' => 'EB-FK-TEST',
+            'customer_name' => $member->name,
+            'user_id' => $member->id,
+            'waste_type_id' => $wasteType->id,
+            'weight_kg' => 0,
+            'total_value' => 0,
+            'unit_price' => 6500,
+            'delivery_method' => 'self_delivery',
+            'process_stage' => 'requested',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($promotedAdmin)
+            ->putJson('/api/transactions/'.$transaction->id, ['action' => 'start_weighing'])
+            ->assertOk()
+            ->assertJsonPath('data.stage', 'weighing');
+
+        $pengurus = DB::table('Pengurus')->where('ID_User', $promotedAdmin->id)->first();
+        $this->assertNotNull($pengurus);
+        $this->assertNotSame($promotedAdmin->id, (int) $pengurus->ID_Pengurus);
+        $this->assertDatabaseHas('Transaksi', [
+            'ID_Transaksi' => $transaction->id,
+            'ID_Pengurus' => $pengurus->ID_Pengurus,
+        ]);
+    }
+
+    public function test_auth_endpoint_rate_limits_repeated_login_attempts(): void
+    {
+        $payload = [
+            'action' => 'login',
+            'email' => 'rate-limit@example.test',
+            'password' => 'incorrect-password',
+        ];
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/auth', $payload)->assertUnauthorized();
+        }
+
+        $this->postJson('/api/auth', $payload)->assertTooManyRequests();
+    }
+
+    public function test_auth_endpoint_rate_limits_registration_spam_per_ip(): void
+    {
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->postJson('/api/auth', [
+                'action' => 'register',
+                'email' => "rate-limit-{$attempt}@example.test",
+            ])->assertUnprocessable();
+        }
+
+        $this->postJson('/api/auth', [
+            'action' => 'register',
+            'email' => 'rate-limit-final@example.test',
+        ])->assertTooManyRequests();
+    }
+
+    public function test_report_csv_neutralizes_spreadsheet_formulas_in_text_fields(): void
+    {
+        $admin = $this->makeUser('csv-admin@example.test', 'admin');
+        $member = $this->makeUser('csv-member@example.test', 'user', '=1+1');
+        $wasteType = WasteType::create([
+            'name' => '+SUM(1,1)',
+            'category' => 'Kertas',
+            'price' => 6500,
+            'is_active' => true,
+        ]);
+        Transaction::create([
+            'transaction_code' => 'EB-CSV-SAFE',
+            'customer_name' => $member->name,
+            'user_id' => $member->id,
+            'waste_type_id' => $wasteType->id,
+            'weight_kg' => 1,
+            'total_value' => 6500,
+            'status' => 'approved',
+        ]);
+
+        $csv = $this->actingAs($admin)
+            ->get(route('admin.reports.export', ['month' => now()->format('Y-m')]))
+            ->assertOk()
+            ->streamedContent();
+
+        $this->assertStringContainsString("'=1+1", $csv);
+        $this->assertStringContainsString("'+SUM(1,1)", $csv);
+    }
+
+    public function test_monthly_reports_use_jakarta_calendar_boundaries(): void
+    {
+        $this->assertSame('Asia/Jakarta', config('app.timezone'));
+        $this->assertSame('+07:00', config('database.connections.mysql.timezone'));
+
+        $admin = $this->makeUser('jakarta-report-admin@example.test', 'admin');
+        $member = $this->makeUser('jakarta-report-member@example.test');
+        $wasteType = WasteType::create([
+            'name' => 'Botol plastik',
+            'category' => 'Plastik',
+            'price' => 6500,
+            'is_active' => true,
+        ]);
+
+        foreach ([
+            ['code' => 'EB-FEB-LAST-SECOND', 'utc' => '2026-02-28 16:59:59'],
+            ['code' => 'EB-MAR-FIRST-SECOND', 'utc' => '2026-02-28 17:00:00'],
+        ] as $fixture) {
+            $transaction = Transaction::create([
+                'transaction_code' => $fixture['code'],
+                'customer_name' => $member->name,
+                'user_id' => $member->id,
+                'waste_type_id' => $wasteType->id,
+                'weight_kg' => 1,
+                'total_value' => 6500,
+                'status' => 'approved',
+            ]);
+            $transaction->created_at = Carbon::parse($fixture['utc'], 'UTC')->setTimezone('Asia/Jakarta');
+            $transaction->saveQuietly();
+        }
+
+        $this->actingAs($admin)
+            ->get(route('admin.transactions', ['month' => '2026-03']))
+            ->assertOk()
+            ->assertViewHas('monthSummary.transactionCount', 1);
     }
 
     private function makeUser(string $email, string $role = 'user', ?string $name = null): User

@@ -14,7 +14,6 @@ class Pengurus extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'ID_Pengurus',
         'ID_User',
         'Nama',
         'Email',

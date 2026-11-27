@@ -343,13 +343,15 @@ class TransactionController extends Controller
                     return response()->json(['error' => 'Masukkan berat aktual untuk setiap jenis sampah dalam transaksi.'], 422);
                 }
 
+                $managedBy = $request->user()->ensurePengurusId();
+
                 foreach ($groupTransactions as $item) {
                     $weight = (float) $actualWeights[$item->id];
                     $unitPrice = $item->unit_price ?? $item->wasteType->price;
                     $item->update([
                         'process_stage' => 'completed',
                         'status' => 'approved',
-                        'managed_by' => $request->user()->id,
+                        'managed_by' => $managedBy,
                         'weight_kg' => $weight,
                         'total_value' => (int) round($weight * $unitPrice),
                     ]);
@@ -357,7 +359,7 @@ class TransactionController extends Controller
             } else {
                 $updates = ['process_stage' => $nextStage];
                 if (! $isUser) {
-                    $updates['managed_by'] = $request->user()->id;
+                    $updates['managed_by'] = $request->user()->ensurePengurusId();
                 }
                 if ($action === 'cancel') {
                     $updates['status'] = 'cancelled';

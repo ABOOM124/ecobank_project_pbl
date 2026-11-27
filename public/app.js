@@ -169,7 +169,7 @@
 
     const formatPrice = (value) => `Rp ${rupiah.format(value)}`;
     const formatWeight = (value) =>
-        `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(value)} kg`;
+        `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(value)} kg`;
     const groupTransactions = (entries) => {
         const groups = new Map();
         entries.forEach((entry) => {
@@ -622,7 +622,6 @@
                     .includes(query);
             return (
                 matchesQuery &&
-                (!month || transaction.month === month) &&
                 (status === "all" || transaction.status === status) &&
                 (stage === "all" || transaction.stage === stage) &&
                 (wasteType === "all" ||
@@ -720,7 +719,7 @@
         if (emptyState) emptyState.hidden = filtered.length > 0;
         const count = document.querySelector("[data-transaction-count]");
         if (count)
-            count.textContent = `Menampilkan ${filtered.length} dari ${pendingGroups.length} setoran yang belum selesai${month ? ` · ${month}` : ""}`;
+            count.textContent = `Menampilkan ${filtered.length} dari ${pendingGroups.length} setoran yang belum selesai`;
         setPendingCounters();
     };
 

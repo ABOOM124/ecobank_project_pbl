@@ -24,7 +24,7 @@ Untuk instalasi database baru, buat application key saat `.env` baru dibuat:
 php artisan key:generate
 ```
 
-Periksa `.env` dan sesuaikan `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` dengan MySQL lokal. Nilai default contoh adalah `127.0.0.1:3306`, database `ecobank`, user `root`, tanpa password.
+Periksa `.env` dan sesuaikan `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` dengan MySQL lokal. Nilai default contoh adalah `127.0.0.1:3306`, database `ecobank`, user `root`, tanpa password. Zona waktu aplikasi menggunakan `Asia/Jakarta`, dan koneksi MySQL memakai offset `+07:00`; atur `APP_TIMEZONE` dan `DB_TIMEZONE` jika lingkungan deployment memakai zona waktu bisnis yang berbeda.
 
 ## 3. Instalasi database baru
 
@@ -41,6 +41,8 @@ Seeder mengisi katalog awal jenis dan harga sampah. Migration membuat tabel akhi
 
 > **Penting:** rangkaian migration ini ditujukan untuk instalasi baru dengan database kosong dan tidak memindahkan data dari skema lama. Jangan jalankan `migrate` atau `migrate:fresh` pada database aplikasi lama dengan rangkaian migration ini. Untuk database yang sudah berisi data, pertahankan migration historis dan buat rencana upgrade terpisah.
 
+> **Zona waktu database lama:** perubahan zona waktu aplikasi tidak mengonversi timestamp yang sudah tersimpan. Sebelum memakai database lama yang sebelumnya mencatat waktu dalam UTC, backup dan pastikan interpretasi timestamp historis. Buat rencana konversi data terpisah jika waktu tersebut harus tetap menunjukkan instan yang sama dalam WIB; jangan menggeser seluruh tanggal tanpa verifikasi.
+
 ## 4. Memakai database dari komputer lain
 
 Git menyimpan kode dan migration, bukan data MySQL. Untuk memindahkan akun, setoran, dan saldo dari komputer lama:
@@ -49,6 +51,7 @@ Git menyimpan kode dan migration, bukan data MySQL. Untuk memindahkan akun, seto
 2. Di komputer baru, buat database kosong dengan nama yang sama, lalu impor file SQL melalui phpMyAdmin (**Import**).
 3. Konfigurasikan `.env` agar menunjuk ke database hasil impor. Jangan jalankan `migrate:fresh`.
 4. Jika kode aplikasi lebih baru daripada database yang diimpor, backup database dahulu, lalu jalankan `php artisan migrate --seed`.
+5. Setelah mengubah `APP_TIMEZONE`, bersihkan cache konfigurasi dengan `php artisan config:clear` (atau bangun ulang cache konfigurasi untuk deployment).
 
 Jangan commit file ekspor database atau `.env` ke GitHub: keduanya dapat berisi data pribadi atau rahasia. Untuk database baru, buat `APP_KEY` sendiri. Untuk database hasil impor, pertahankan `APP_KEY` dari komputer asal dengan memindahkannya secara aman; aplikasi menggunakannya untuk mengenkripsi data rekening. Semua aplikasi yang menggunakan database yang sama harus memakai key yang sama. Jangan membuat key baru untuk database yang sudah berisi data terenkripsi.
 
@@ -67,8 +70,8 @@ Daftarkan akun biasa melalui halaman masuk/daftar. Di phpMyAdmin, jalankan SQL b
 ```sql
 UPDATE `user` SET `Role` = 'admin' WHERE `Email` = 'email-admin@contoh.com';
 
-INSERT INTO `Pengurus` (`ID_Pengurus`, `ID_User`, `Nama`, `Email`, `Password`, `Role`)
-SELECT `ID_User`, `ID_User`, `Nama`, `Email`, `Password`, 'admin'
+INSERT INTO `Pengurus` (`ID_User`, `Nama`, `Email`, `Password`, `Role`)
+SELECT `ID_User`, `Nama`, `Email`, `Password`, 'admin'
 FROM `user`
 WHERE `Email` = 'email-admin@contoh.com'
 ON DUPLICATE KEY UPDATE

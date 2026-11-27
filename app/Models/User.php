@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Hash;
 
@@ -148,6 +149,34 @@ class User extends Authenticatable
         return $this->hasMany(Transaction::class, 'ID_User', 'ID_User');
     }
 
+    public function pengurus(): HasOne
+    {
+        return $this->hasOne(Pengurus::class, 'ID_User', 'ID_User');
+    }
+
+    public function syncPengurusProfile(): Pengurus
+    {
+        return Pengurus::updateOrCreate(
+            ['ID_User' => $this->id],
+            [
+                'Nama' => $this->name,
+                'Email' => $this->email,
+                'Password' => $this->getRawOriginal('Password') ?? $this->getAttributes()['Password'],
+                'Role' => $this->role,
+            ],
+        );
+    }
+
+    public function ensurePengurusId(): int
+    {
+        $pengurusId = $this->pengurus()->value('ID_Pengurus');
+        if ($pengurusId !== null) {
+            return (int) $pengurusId;
+        }
+
+        return (int) $this->syncPengurusProfile()->ID_Pengurus;
+    }
+
     public function getTotalSaldoAttribute(): float
     {
         return (float) ($this->attributes['Total_Saldo'] ?? 0);
@@ -162,16 +191,7 @@ class User extends Authenticatable
                 return;
             }
 
-            Pengurus::updateOrCreate(
-                ['ID_User' => $user->id],
-                [
-                    'ID_Pengurus' => $user->id,
-                    'Nama' => $user->name,
-                    'Email' => $user->email,
-                    'Password' => $user->getAttributes()['Password'],
-                    'Role' => $user->role,
-                ],
-            );
+            $user->syncPengurusProfile();
         });
     }
 }
