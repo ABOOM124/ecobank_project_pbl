@@ -2,30 +2,43 @@
 
 namespace App\Services;
 
-use App\Models\Withdrawal;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Menghitung dan menyinkronkan saldo tersedia milik anggota.
+ */
 class AvailableBalanceService
 {
-    public function forUser(int $userId): int
+    /**
+     * Rumus saldo tersedia:
+     * total nilai setoran yang sudah disetujui (`approved`)
+     * dikurangi total penarikan yang masih diproses atau sudah dibayar (`pending`, `approved`, `paid`).
+     * Penarikan yang `rejected` atau `cancelled` otomatis tidak memotong saldo lagi.
+     */
+    public function forUser(int $idPengguna): int
     {
-        $earned = DB::table('Transaksi')
-            ->join('Detail_Transaksi', 'Detail_Transaksi.ID_Transaksi', '=', 'Transaksi.ID_Transaksi')
-            ->where('Transaksi.ID_User', $userId)
-            ->where('Transaksi.status', 'approved')
-            ->sum('Detail_Transaksi.Subtotal');
-        $reservedOrPaid = Withdrawal::query()
-            ->where('user_id', $userId)
-            ->whereIn('status', ['pending', 'approved', 'paid'])
-            ->sum('amount');
+        $totalMasuk = DB::table('transaksi')
+            ->join('detail_transaksi', 'detail_transaksi.id_transaksi', '=', 'transaksi.id_transaksi')
+            ->where('transaksi.id_pengguna', $idPengguna)
+            ->where('transaksi.status', 'approved')
+            ->sum('detail_transaksi.subtotal');
 
-        return max(0, (int) $earned - (int) $reservedOrPaid);
+        $totalDitarikAtauDitahan = DB::table('penarikan_saldo')
+            ->where('id_pengguna', $idPengguna)
+            ->whereIn('status', ['pending', 'approved', 'paid'])
+            ->sum('jumlah');
+
+        return max(0, (int) $totalMasuk - (int) $totalDitarikAtauDitahan);
     }
 
-    public function syncStoredBalance(int $userId): void
+    /**
+     * Simpan hasil perhitungan saldo ke kolom `pengguna.saldo`
+     * agar data saldo tetap konsisten jika dilihat langsung di database.
+     */
+    public function syncStoredBalance(int $idPengguna): void
     {
-        DB::table('user')->where('ID_User', $userId)->update([
-            'Total_Saldo' => $this->forUser($userId),
-        ]);
+        DB::table('pengguna')
+            ->where('id_pengguna', $idPengguna)
+            ->update(['saldo' => $this->forUser($idPengguna)]);
     }
 }

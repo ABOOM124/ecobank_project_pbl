@@ -11,81 +11,88 @@ use Illuminate\Validation\Rule;
 
 class WasteTypeController extends Controller
 {
-    private const CATEGORIES = ['Plastik', 'Kertas', 'Logam', 'Kaca'];
-
     public function index(): JsonResponse
     {
-        return response()->json([
-            'data' => WasteType::query()->where('is_active', true)
-                ->orderBy('category')->orderBy('Jenis_Sampah')->get()
-                ->map(fn (WasteType $item): array => $this->present($item)),
-        ]);
+        $daftarSampah = WasteType::query()
+            ->where('aktif', true)
+            ->orderBy('kategori')
+            ->orderBy('nama_sampah')
+            ->get()
+            ->map(fn (WasteType $item): array => $this->present($item));
+
+        return response()->json(['data' => $daftarSampah]);
     }
 
     public function store(Request $request): JsonResponse
     {
-        if ($response = $this->requireAdmin($request)) {
-            return $response;
-        }
-
-        $data = $this->validatedItem($request);
+        $data = $this->validasiInput($request);
         if ($data instanceof JsonResponse) {
             return $data;
         }
 
-        if (WasteType::where('category', $data['category'])
-            ->where('Jenis_Sampah', $data['name'])->exists()) {
+        $sudahAda = WasteType::query()
+            ->where('kategori', $data['category'])
+            ->where('nama_sampah', $data['name'])
+            ->exists();
+
+        if ($sudahAda) {
             return response()->json(['error' => 'Jenis sampah tersebut sudah terdaftar.'], 409);
         }
 
-        $item = WasteType::create($data);
+        $item = WasteType::create([
+            'nama_sampah' => $data['name'],
+            'kategori' => $data['category'],
+            'harga_per_kg' => $data['price'],
+            'aktif' => true,
+        ]);
 
         return response()->json(['data' => $this->present($item)], 201);
     }
 
     public function update(Request $request, int $id): JsonResponse
     {
-        if ($response = $this->requireAdmin($request)) {
-            return $response;
-        }
-
-        $item = WasteType::where('is_active', true)->find($id);
+        $item = WasteType::where('aktif', true)->find($id);
         if (! $item) {
             return response()->json(['error' => 'Jenis sampah tidak ditemukan.'], 404);
         }
 
-        $data = $this->validatedItem($request);
+        $data = $this->validasiInput($request);
         if ($data instanceof JsonResponse) {
             return $data;
         }
 
-        $duplicate = WasteType::where('category', $data['category'])
-            ->where('Jenis_Sampah', $data['name'])->whereKeyNot($item->id)->exists();
-        if ($duplicate) {
+        $duplikat = WasteType::query()
+            ->where('kategori', $data['category'])
+            ->where('nama_sampah', $data['name'])
+            ->whereKeyNot($item->id_sampah)
+            ->exists();
+
+        if ($duplikat) {
             return response()->json(['error' => 'Jenis sampah tersebut sudah terdaftar.'], 409);
         }
 
-        $item->update($data);
+        $item->update([
+            'nama_sampah' => $data['name'],
+            'kategori' => $data['category'],
+            'harga_per_kg' => $data['price'],
+        ]);
 
         return response()->json(['data' => $this->present($item)]);
     }
 
-    public function destroy(Request $request, int $id): JsonResponse
+    public function destroy(int $id): JsonResponse
     {
-        if ($response = $this->requireAdmin($request)) {
-            return $response;
-        }
-
         return DB::transaction(function () use ($id): JsonResponse {
-            $item = WasteType::where('is_active', true)->lockForUpdate()->find($id);
+            $item = WasteType::where('aktif', true)->lockForUpdate()->find($id);
             if (! $item) {
                 return response()->json(['error' => 'Jenis sampah tidak ditemukan.'], 404);
             }
 
-            $count = DB::table('Detail_Transaksi')->where('ID_Sampah', $id)->count();
-            if ($count > 0) {
+            // Jangan hapus jenis sampah yang sudah pernah masuk transaksi agar riwayat tetap utuh.
+            $jumlahDipakai = DB::table('detail_transaksi')->where('id_sampah', $id)->count();
+            if ($jumlahDipakai > 0) {
                 return response()->json([
-                    'error' => "{$item->name} tidak dapat dihapus karena sudah dipakai {$count} transaksi. Riwayat transaksi harus dipertahankan.",
+                    'error' => "{$item->nama_sampah} tidak dapat dihapus karena sudah dipakai {$jumlahDipakai} transaksi. Riwayat transaksi harus dipertahankan.",
                 ], 409);
             }
 
@@ -95,37 +102,26 @@ class WasteTypeController extends Controller
         });
     }
 
-    private function validatedItem(Request $request): array|JsonResponse
+    private function validasiInput(Request $request): array|JsonResponse
     {
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:80'],
-            'category' => ['required', Rule::in(self::CATEGORIES)],
+            'category' => ['required', Rule::in(config('ecobank.kategori_sampah'))],
             'price' => ['required', 'integer', 'min:1'],
         ]);
 
         return $validator->fails()
-            ? response()->json(['error' => $validator->errors()->first(), 'errors' => $validator->errors()], 422)
+            ? $this->validationError($validator)
             : $validator->validated();
     }
 
     private function present(WasteType $item): array
     {
         return [
-            'id' => $item->id,
-            'name' => $item->name,
-            'category' => $item->category,
-            'price' => (int) $item->price,
+            'id' => (int) $item->id_sampah,
+            'name' => $item->nama_sampah,
+            'category' => $item->kategori,
+            'price' => (int) $item->harga_per_kg,
         ];
-    }
-
-    private function requireAdmin(Request $request): ?JsonResponse
-    {
-        if (! $request->user()) {
-            return response()->json(['error' => 'Silakan masuk ke akun EcoBank terlebih dahulu.'], 401);
-        }
-
-        return $request->user()->role === 'admin'
-            ? null
-            : response()->json(['error' => 'Akses khusus admin.'], 403);
     }
 }

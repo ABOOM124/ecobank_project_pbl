@@ -2,9 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\Transaction;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -13,49 +13,45 @@ use Illuminate\View\View as ViewInstance;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
+        // Batasi percobaan login/registrasi agar endpoint /api/auth aman dari brute-force.
         RateLimiter::for('auth', function (Request $request): array {
             $email = Str::lower(trim((string) $request->input('email')));
-            $identity = hash('sha256', $request->ip().'|'.$email);
+            $identitas = hash('sha256', $request->ip().'|'.$email);
 
             return [
                 Limit::perMinute(10)->by('auth-ip:'.$request->ip()),
-                Limit::perMinute(5)->by('auth-identity:'.$identity),
+                Limit::perMinute(5)->by('auth-identity:'.$identitas),
             ];
         });
 
+        // Kirim jumlah setoran yang masih aktif ke semua halaman admin untuk badge navbar.
         View::composer([
-            'admin_riwayat',
-            'dashboard_bank_sampah',
-            'listing_limbah_sampah',
-            'pengguna',
-            'peringkat',
-            'profil',
-            'transaksi',
+            'admin.history',
+            'admin.dashboard',
+            'admin.prices',
+            'admin.withdrawals',
+            'admin.members',
+            'ranking',
+            'profile',
+            'admin.transactions',
         ], function (ViewInstance $view): void {
             $user = auth()->user();
-            $pendingTransactionCount = 0;
+            $jumlahMenunggu = 0;
 
-            if ($user?->role === 'admin') {
-                $pendingTransactionCount = (int) DB::table('Transaksi')
+            if ($user?->isAdmin()) {
+                $jumlahMenunggu = Transaction::query()
                     ->whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])
-                    ->selectRaw('COUNT(DISTINCT COALESCE(request_group_code, transaction_code)) AS aggregate')
-                    ->value('aggregate');
+                    ->count();
             }
 
-            $view->with('pendingTransactionCount', $pendingTransactionCount);
+            $view->with('pendingTransactionCount', $jumlahMenunggu);
         });
     }
 }

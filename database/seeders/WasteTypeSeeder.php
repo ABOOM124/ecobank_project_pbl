@@ -9,7 +9,7 @@ class WasteTypeSeeder extends Seeder
 {
     public function run(): void
     {
-        $categories = [
+        $daftarKategori = [
             'Plastik' => [
                 'Botol plastik' => 6500,
                 'Tutup botol' => 7200,
@@ -38,11 +38,11 @@ class WasteTypeSeeder extends Seeder
             ],
         ];
 
-        foreach ($categories as $category => $items) {
-            foreach ($items as $name => $price) {
+        foreach ($daftarKategori as $kategori => $daftarSampah) {
+            foreach ($daftarSampah as $nama => $harga) {
                 WasteType::firstOrCreate(
-                    ['category' => $category, 'Jenis_Sampah' => $name],
-                    ['name' => $name, 'price' => $price, 'is_active' => true],
+                    ['kategori' => $kategori, 'nama_sampah' => $nama],
+                    ['harga_per_kg' => $harga, 'aktif' => true],
                 );
             }
         }

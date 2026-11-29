@@ -11,7 +11,7 @@ class RankingController extends Controller
 {
     public function __invoke(MonthlyRankingService $monthlyRanking): View
     {
-        return view('peringkat', [
+        return view('ranking', [
             ...$monthlyRanking->build(),
             'isUserView' => false,
         ]);
@@ -19,24 +19,16 @@ class RankingController extends Controller
 
     public function user(Request $request, MonthlyRankingService $monthlyRanking): View
     {
-        return view('peringkat', [
-            ...$monthlyRanking->build($request->user()->id),
+        return view('ranking', [
+            ...$monthlyRanking->build($request->user()->id_pengguna),
             'isUserView' => true,
         ]);
     }
 
     public function data(Request $request, MonthlyRankingService $monthlyRanking): JsonResponse
     {
-        if (! $request->user()) {
-            return response()->json(['error' => 'Silakan masuk ke akun EcoBank terlebih dahulu.'], 401);
-        }
-
-        if (! in_array($request->user()->role, ['admin', 'user'], true)) {
-            return response()->json(['error' => 'Akses tidak diizinkan.'], 403);
-        }
-
         return response()->json([
-            'data' => $monthlyRanking->build($request->user()->id),
+            'data' => $monthlyRanking->build($request->user()->id_pengguna),
         ]);
     }
 }

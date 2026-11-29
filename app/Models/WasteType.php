@@ -7,46 +7,31 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class WasteType extends Model
 {
-    protected $table = 'Sampah';
+    protected $table = 'jenis_sampah';
 
-    protected $primaryKey = 'ID_Sampah';
+    protected $primaryKey = 'id_sampah';
 
-    protected $fillable = ['name', 'category', 'price', 'is_active'];
+    public const CREATED_AT = 'dibuat_pada';
+
+    public const UPDATED_AT = 'diperbarui_pada';
+
+    protected $fillable = [
+        'nama_sampah',
+        'kategori',
+        'harga_per_kg',
+        'aktif',
+    ];
 
     protected function casts(): array
     {
         return [
-            'is_active' => 'boolean',
+            'harga_per_kg' => 'float',
+            'aktif' => 'boolean',
         ];
     }
 
-    public function transactions(): HasMany
+    public function detailTransaksi(): HasMany
     {
-        return $this->hasMany(TransactionDetail::class, 'ID_Sampah', 'ID_Sampah');
-    }
-
-    public function getIdAttribute(): ?int
-    {
-        return isset($this->attributes['ID_Sampah']) ? (int) $this->attributes['ID_Sampah'] : null;
-    }
-
-    public function getNameAttribute(): ?string
-    {
-        return $this->attributes['Jenis_Sampah'] ?? null;
-    }
-
-    public function setNameAttribute(string $value): void
-    {
-        $this->attributes['Jenis_Sampah'] = $value;
-    }
-
-    public function getPriceAttribute(): ?float
-    {
-        return isset($this->attributes['Harga_Per_Kg']) ? (float) $this->attributes['Harga_Per_Kg'] : null;
-    }
-
-    public function setPriceAttribute(int|float|string $value): void
-    {
-        $this->attributes['Harga_Per_Kg'] = $value;
+        return $this->hasMany(TransactionDetail::class, 'id_sampah', 'id_sampah');
     }
 }

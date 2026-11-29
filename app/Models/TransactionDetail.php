@@ -7,36 +7,36 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TransactionDetail extends Model
 {
-    protected $table = 'Detail_Transaksi';
+    protected $table = 'detail_transaksi';
 
-    protected $primaryKey = 'ID_Detail_Transaksi';
+    protected $primaryKey = 'id_detail';
 
     public $timestamps = false;
 
     protected $fillable = [
-        'ID_Transaksi',
-        'ID_Sampah',
-        'Berat_Kg',
-        'Harga_Saat_Transaksi',
-        'Subtotal',
+        'id_transaksi',
+        'id_sampah',
+        'berat_kg',
+        'harga_saat_transaksi',
+        'subtotal',
     ];
 
     protected function casts(): array
     {
         return [
-            'Berat_Kg' => 'float',
-            'Harga_Saat_Transaksi' => 'float',
-            'Subtotal' => 'float',
+            'berat_kg' => 'float',
+            'harga_saat_transaksi' => 'float',
+            'subtotal' => 'float',
         ];
     }
 
     public function transaction(): BelongsTo
     {
-        return $this->belongsTo(Transaction::class, 'ID_Transaksi', 'ID_Transaksi');
+        return $this->belongsTo(Transaction::class, 'id_transaksi', 'id_transaksi');
     }
 
     public function wasteType(): BelongsTo
     {
-        return $this->belongsTo(WasteType::class, 'ID_Sampah', 'ID_Sampah');
+        return $this->belongsTo(WasteType::class, 'id_sampah', 'id_sampah');
     }
 }

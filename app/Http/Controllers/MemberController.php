@@ -11,48 +11,58 @@ class MemberController extends Controller
 {
     public function index(Request $request): View
     {
-        $search = trim($request->query('q', ''));
-        $transactionSummary = DB::table('Transaksi as transactions')
-            ->join('Detail_Transaksi as details', 'details.ID_Transaksi', '=', 'transactions.ID_Transaksi')
-            ->select('transactions.ID_User as user_id')
-            ->selectRaw('COUNT(*) AS transaction_count')
-            ->selectRaw("SUM(CASE WHEN transactions.status = 'pending' THEN 1 ELSE 0 END) AS pending_count")
-            ->selectRaw("SUM(CASE WHEN transactions.status = 'approved' THEN details.Berat_Kg ELSE 0 END) AS approved_weight")
-            ->selectRaw("SUM(CASE WHEN transactions.status = 'approved' THEN details.Subtotal ELSE 0 END) AS approved_value")
-            ->groupBy('transactions.ID_User');
+        $kataKunci = trim((string) $request->query('q', ''));
 
-        $members = DB::table('user as users')
-            ->leftJoinSub($transactionSummary, 'transaction_summary', function ($join): void {
-                $join->on('transaction_summary.user_id', '=', 'users.ID_User');
+        // Hitung total berat dan nilai per transaksi lebih dulu agar jumlah transaksi tidak terhitung ganda.
+        $ringkasanDetail = DB::table('detail_transaksi')
+            ->select('id_transaksi')
+            ->selectRaw('SUM(berat_kg) AS total_berat')
+            ->selectRaw('SUM(subtotal) AS total_nilai')
+            ->groupBy('id_transaksi');
+
+        $ringkasanTransaksi = DB::table('transaksi')
+            ->leftJoinSub($ringkasanDetail, 'rincian', function ($join): void {
+                $join->on('rincian.id_transaksi', '=', 'transaksi.id_transaksi');
             })
-            ->where('users.Role', 'user')
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $query->where(function (Builder $query) use ($search): void {
-                    $query->where('users.Nama', 'like', "%{$search}%")
-                        ->orWhere('users.Email', 'like', "%{$search}%")
-                        ->orWhere('users.Phone', 'like', "%{$search}%")
-                        ->orWhere('users.District', 'like', "%{$search}%");
+            ->select('transaksi.id_pengguna')
+            ->selectRaw('COUNT(*) AS jumlah_transaksi')
+            ->selectRaw("SUM(CASE WHEN transaksi.status IN ('pending', 'pickup_confirmed', 'weighing') THEN 1 ELSE 0 END) AS jumlah_menunggu")
+            ->selectRaw("SUM(CASE WHEN transaksi.status = 'approved' THEN COALESCE(rincian.total_berat, 0) ELSE 0 END) AS berat_disetujui")
+            ->selectRaw("SUM(CASE WHEN transaksi.status = 'approved' THEN COALESCE(rincian.total_nilai, 0) ELSE 0 END) AS nilai_disetujui")
+            ->groupBy('transaksi.id_pengguna');
+
+        $daftarAnggota = DB::table('pengguna')
+            ->leftJoinSub($ringkasanTransaksi, 'ringkasan', function ($join): void {
+                $join->on('ringkasan.id_pengguna', '=', 'pengguna.id_pengguna');
+            })
+            ->where('pengguna.peran', 'pengguna')
+            ->when($kataKunci !== '', function (Builder $query) use ($kataKunci): void {
+                $query->where(function (Builder $subQuery) use ($kataKunci): void {
+                    $subQuery->where('pengguna.nama', 'like', "%{$kataKunci}%")
+                        ->orWhere('pengguna.email', 'like', "%{$kataKunci}%")
+                        ->orWhere('pengguna.telepon', 'like', "%{$kataKunci}%")
+                        ->orWhere('pengguna.kecamatan', 'like', "%{$kataKunci}%");
                 });
             })
             ->select([
-                'users.ID_User as id',
-                'users.Nama as name',
-                'users.Email as email',
-                'users.Phone as phone',
-                'users.District as district',
-                'users.created_at',
-                DB::raw('COALESCE(transaction_summary.transaction_count, 0) AS transaction_count'),
-                DB::raw('COALESCE(transaction_summary.pending_count, 0) AS pending_count'),
-                DB::raw('COALESCE(transaction_summary.approved_weight, 0) AS approved_weight'),
-                DB::raw('COALESCE(transaction_summary.approved_value, 0) AS approved_value'),
+                'pengguna.id_pengguna AS id',
+                'pengguna.nama AS name',
+                'pengguna.email',
+                'pengguna.telepon AS phone',
+                'pengguna.kecamatan AS district',
+                'pengguna.dibuat_pada AS created_at',
+                DB::raw('COALESCE(ringkasan.jumlah_transaksi, 0) AS transaction_count'),
+                DB::raw('COALESCE(ringkasan.jumlah_menunggu, 0) AS pending_count'),
+                DB::raw('COALESCE(ringkasan.berat_disetujui, 0) AS approved_weight'),
+                DB::raw('COALESCE(ringkasan.nilai_disetujui, 0) AS approved_value'),
             ])
-            ->orderBy('users.Nama')
+            ->orderBy('pengguna.nama')
             ->paginate(25)
             ->withQueryString();
 
-        return view('pengguna', [
-            'members' => $members,
-            'search' => $search,
+        return view('admin.members', [
+            'members' => $daftarAnggota,
+            'search' => $kataKunci,
         ]);
     }
 }

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Transaction;
 use Carbon\Carbon;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,113 +15,109 @@ class ReportController extends Controller
 {
     public function index(Request $request): RedirectResponse
     {
-        $monthValidator = Validator::make(
+        $validator = Validator::make(
             ['month' => $request->query('month')],
             ['month' => ['required', 'date_format:Y-m']],
         );
-        $month = $monthValidator->passes()
-            ? $monthValidator->validated()['month']
+        $bulan = $validator->passes()
+            ? $validator->validated()['month']
             : now()->format('Y-m');
 
-        return redirect()->route('admin.transactions', ['month' => $month]);
+        return redirect()->route('admin.transactions', ['month' => $bulan]);
     }
 
     public function transactions(Request $request): View
     {
-        [$month, $periodStart, $periodEnd] = $this->period($request);
-        $transactions = $this->transactionsForPeriod($periodStart, $periodEnd);
+        [$bulan, $awalPeriode, $akhirPeriode] = $this->periodeBulan($request);
 
-        return view('transaksi', [
-            'reportMonth' => $month,
+        $transaksiPeriode = DB::table('transaksi')
+            ->where('tanggal', '>=', $awalPeriode)
+            ->where('tanggal', '<', $akhirPeriode);
+
+        $ringkasanDetail = DB::table('transaksi')
+            ->join('detail_transaksi', 'detail_transaksi.id_transaksi', '=', 'transaksi.id_transaksi')
+            ->where('transaksi.tanggal', '>=', $awalPeriode)
+            ->where('transaksi.tanggal', '<', $akhirPeriode)
+            ->where('transaksi.status', 'approved');
+
+        return view('admin.transactions', [
+            'reportMonth' => $bulan,
             'monthSummary' => [
-                'transactionCount' => (clone $transactions)->count(),
-                'pendingCount' => (clone $transactions)
-                    ->whereIn('transactions.status', ['pending', 'pickup_confirmed', 'weighing'])
+                'transactionCount' => (clone $transaksiPeriode)->count(),
+                'pendingCount' => (clone $transaksiPeriode)
+                    ->whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])
                     ->count(),
-                'approvedWeight' => (float) (clone $transactions)
-                    ->where('transactions.status', 'approved')->sum('details.Berat_Kg'),
-                'approvedValue' => (int) (clone $transactions)
-                    ->where('transactions.status', 'approved')->sum('details.Subtotal'),
+                'approvedWeight' => (float) (clone $ringkasanDetail)->sum('detail_transaksi.berat_kg'),
+                'approvedValue' => (int) (clone $ringkasanDetail)->sum('detail_transaksi.subtotal'),
             ],
         ]);
     }
 
     public function history(Request $request): View
     {
-        [$month, $periodStart, $periodEnd] = $this->period($request);
-        $transactions = $this->transactionsForPeriod($periodStart, $periodEnd)
-            ->select([
-                'transactions.ID_Transaksi AS id',
-                'transactions.transaction_code',
-                'transactions.request_group_code',
-                'transactions.customer_name',
-                'details.ID_Sampah AS waste_type_id',
-                'waste_types.Jenis_Sampah AS waste_name',
-                'waste_types.category AS waste_category',
-                'waste_types.Harga_Per_Kg AS current_unit_price',
-                'details.Berat_Kg AS weight_kg',
-                'details.Subtotal AS total_value',
-                'details.Harga_Saat_Transaksi AS unit_price',
-                'transactions.status',
-                'transactions.process_stage',
-                'transactions.Tanggal AS created_at',
-            ])
-            ->orderByDesc('transactions.Tanggal')
-            ->orderByDesc('transactions.ID_Transaksi')
+        [$bulan, $awalPeriode, $akhirPeriode] = $this->periodeBulan($request);
+
+        // Gunakan relasi `details.wasteType` langsung agar 1 transaksi tampil sebagai 1 baris dengan rincian item.
+        $daftarTransaksi = Transaction::with(['details.wasteType'])
+            ->where('tanggal', '>=', $awalPeriode)
+            ->where('tanggal', '<', $akhirPeriode)
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id_transaksi')
             ->get()
-            ->groupBy(fn (object $transaction): string => $transaction->request_group_code
-                ?: $transaction->transaction_code)
-            ->map(function ($items, string $groupId): object {
-                $first = $items->first();
-                $wasteItems = $items->map(fn (object $item): array => [
-                    'id' => (int) $item->id,
-                    'name' => $item->waste_name ?? 'Jenis sampah dihapus',
-                    'category' => $item->waste_category ?? '—',
-                    'weight' => (float) $item->weight_kg,
-                    'value' => (int) $item->total_value,
-                    'unitPrice' => (int) ($item->unit_price ?? $item->current_unit_price ?? 0),
+            ->map(function (Transaction $transaksi): object {
+                $rincianItem = $transaksi->details->map(fn ($detail): array => [
+                    'id' => (int) $detail->id_detail,
+                    'name' => $detail->wasteType?->nama_sampah ?? 'Jenis sampah dihapus',
+                    'category' => $detail->wasteType?->kategori ?? '—',
+                    'weight' => (float) $detail->berat_kg,
+                    'value' => (int) $detail->subtotal,
+                    'unitPrice' => (int) ($detail->harga_saat_transaksi ?: $detail->wasteType?->harga_per_kg ?? 0),
                 ])->values();
 
                 return (object) [
-                    'transaction_code' => $items->count() > 1
-                        ? $groupId
-                        : $first->transaction_code,
-                    'customer_name' => $first->customer_name,
-                    'status' => $first->status,
-                    'process_stage' => $first->process_stage,
-                    'created_at' => $first->created_at,
-                    'weight_kg' => (float) $items->sum('weight_kg'),
-                    'total_value' => (int) $items->sum('total_value'),
-                    'items' => $wasteItems,
+                    'transaction_code' => $transaksi->kode_transaksi,
+                    'customer_name' => $transaksi->nama_pelanggan,
+                    'status' => $transaksi->status,
+                    'process_stage' => $transaksi->tahap_proses,
+                    'created_at' => $transaksi->tanggal,
+                    'weight_kg' => (float) $transaksi->details->sum('berat_kg'),
+                    'total_value' => (int) $transaksi->details->sum('subtotal'),
+                    'items' => $rincianItem,
                 ];
-            })
-            ->values();
+            });
 
-        return view('admin_riwayat', [
-            'reportMonth' => $month,
-            'transactions' => $transactions,
+        return view('admin.history', [
+            'reportMonth' => $bulan,
+            'transactions' => $daftarTransaksi,
         ]);
     }
 
     public function export(Request $request): StreamedResponse
     {
-        [$month, $periodStart, $periodEnd] = $this->period($request);
-        $transactions = $this->transactionsForPeriod($periodStart, $periodEnd)
-            ->select([
-                'transactions.ID_Transaksi AS transaction_id',
-                'transactions.transaction_code',
-                'transactions.customer_name',
-                'waste_types.Jenis_Sampah AS waste_name',
-                'waste_types.category AS waste_category',
-                'details.Berat_Kg AS weight_kg',
-                'details.Subtotal AS total_value',
-                'transactions.status',
-                'transactions.Tanggal AS created_at',
-            ])
-            ->orderBy('transactions.ID_Transaksi');
+        [$bulan, $awalPeriode, $akhirPeriode] = $this->periodeBulan($request);
 
-        return response()->streamDownload(function () use ($transactions): void {
+        $queryEkspor = DB::table('transaksi')
+            ->join('detail_transaksi', 'detail_transaksi.id_transaksi', '=', 'transaksi.id_transaksi')
+            ->leftJoin('jenis_sampah', 'jenis_sampah.id_sampah', '=', 'detail_transaksi.id_sampah')
+            ->where('transaksi.tanggal', '>=', $awalPeriode)
+            ->where('transaksi.tanggal', '<', $akhirPeriode)
+            ->select([
+                'detail_transaksi.id_detail AS row_id',
+                'transaksi.kode_transaksi',
+                'transaksi.nama_pelanggan',
+                'jenis_sampah.nama_sampah',
+                'jenis_sampah.kategori',
+                'detail_transaksi.berat_kg',
+                'detail_transaksi.subtotal',
+                'transaksi.status',
+                'transaksi.tanggal',
+            ])
+            ->orderBy('transaksi.id_transaksi')
+            ->orderBy('detail_transaksi.id_detail');
+
+        return response()->streamDownload(function () use ($queryEkspor): void {
             $stream = fopen('php://output', 'w');
+            // Tambah BOM UTF-8 agar Excel membaca karakter Indonesia dengan benar.
             fwrite($stream, "\xEF\xBB\xBF");
             fputcsv($stream, [
                 'Kode transaksi',
@@ -134,63 +130,58 @@ class ReportController extends Controller
                 'Tanggal',
             ]);
 
-            $transactions->chunkById(500, function ($rows) use ($stream): void {
-                foreach ($rows as $transaction) {
+            $queryEkspor->chunkById(500, function ($rows) use ($stream): void {
+                foreach ($rows as $baris) {
                     fputcsv($stream, [
-                        $this->safeCsvText($transaction->transaction_code),
-                        $this->safeCsvText($transaction->customer_name),
-                        $this->safeCsvText($transaction->waste_name),
-                        $this->safeCsvText($transaction->waste_category),
-                        $transaction->weight_kg,
-                        $transaction->total_value,
-                        $this->safeCsvText($transaction->status),
-                        $transaction->created_at,
+                        $this->amankanTeksCsv($baris->kode_transaksi),
+                        $this->amankanTeksCsv($baris->nama_pelanggan),
+                        $this->amankanTeksCsv($baris->nama_sampah),
+                        $this->amankanTeksCsv($baris->kategori),
+                        $baris->berat_kg,
+                        $baris->subtotal,
+                        $this->amankanTeksCsv($baris->status),
+                        $baris->tanggal,
                     ]);
                 }
-            }, 'transactions.ID_Transaksi', 'transaction_id');
+            }, 'detail_transaksi.id_detail', 'row_id');
 
             fclose($stream);
-        }, "laporan-ecobank-{$month}.csv", [
+        }, "laporan-ecobank-{$bulan}.csv", [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
 
-    private function safeCsvText(?string $value): ?string
+    /**
+     * Cegah CSV formula injection jika isi teks diawali karakter rumus Excel (=, +, -, @).
+     */
+    private function amankanTeksCsv(?string $nilai): ?string
     {
-        if ($value === null) {
+        if ($nilai === null) {
             return null;
         }
 
-        $startsWithFormula = preg_match('/^[\p{Z}\x00-\x20\x{FEFF}]*[=+\-@]/u', $value);
-        if ($startsWithFormula !== 0 || str_starts_with($value, "\t") || str_starts_with($value, "\r")) {
-            return "'".$value;
+        $diawaliRumus = preg_match('/^[\p{Z}\x00-\x20\x{FEFF}]*[=+\-@]/u', $nilai);
+        if ($diawaliRumus !== 0 || str_starts_with($nilai, "\t") || str_starts_with($nilai, "\r")) {
+            return "'".$nilai;
         }
 
-        return $value;
+        return $nilai;
     }
 
-    private function period(Request $request): array
+    private function periodeBulan(Request $request): array
     {
-        $month = $request->query('month', now()->format('Y-m'));
-        $validatedMonth = Validator::make(
-            ['month' => $month],
+        $bulan = $request->query('month', now()->format('Y-m'));
+        $bulanValid = Validator::make(
+            ['month' => $bulan],
             ['month' => ['required', 'date_format:Y-m']],
         )->validate()['month'];
-        $periodStart = Carbon::createFromFormat('!Y-m', $validatedMonth);
+
+        $awalPeriode = Carbon::createFromFormat('!Y-m', $bulanValid);
 
         return [
-            $validatedMonth,
-            $periodStart,
-            $periodStart->copy()->addMonth(),
+            $bulanValid,
+            $awalPeriode,
+            $awalPeriode->copy()->addMonth(),
         ];
-    }
-
-    private function transactionsForPeriod(Carbon $periodStart, Carbon $periodEnd): Builder
-    {
-        return DB::table('Transaksi as transactions')
-            ->join('Detail_Transaksi as details', 'details.ID_Transaksi', '=', 'transactions.ID_Transaksi')
-            ->leftJoin('Sampah as waste_types', 'waste_types.ID_Sampah', '=', 'details.ID_Sampah')
-            ->where('transactions.Tanggal', '>=', $periodStart)
-            ->where('transactions.Tanggal', '<', $periodEnd);
     }
 }

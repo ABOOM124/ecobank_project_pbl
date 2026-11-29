@@ -11,32 +11,50 @@ class EcoBankSchemaMigrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_fresh_migrations_create_the_schema_used_by_the_application()
+    public function test_fresh_migrations_create_indonesian_erd_schema(): void
     {
-        $tables = ['user', 'Pengurus', 'Sampah', 'Transaksi', 'Detail_Transaksi', 'withdrawals'];
+        $tabelWajib = [
+            'cache',
+            'cache_locks',
+            'jobs',
+            'job_batches',
+            'failed_jobs',
+            'sessions',
+            'pengguna',
+            'pengurus',
+            'jenis_sampah',
+            'transaksi',
+            'detail_transaksi',
+            'penarikan_saldo',
+        ];
 
-        foreach ($tables as $table) {
-            $this->assertTrue(Schema::hasTable($table), "Expected table [{$table}] to exist.");
+        foreach ($tabelWajib as $tabel) {
+            $this->assertTrue(Schema::hasTable($tabel), "Tabel [{$tabel}] harus ada.");
         }
 
-        $this->assertContains('Nama', Schema::getColumnListing('user'));
-        $this->assertContains('Password', Schema::getColumnListing('user'));
-        $this->assertContains('Total_Saldo', Schema::getColumnListing('user'));
-        $this->assertContains('request_group_code', Schema::getColumnListing('Transaksi'));
-        $this->assertContains('process_stage', Schema::getColumnListing('Transaksi'));
-        $this->assertContains('Berat_Kg', Schema::getColumnListing('Detail_Transaksi'));
-        $this->assertContains('Harga_Saat_Transaksi', Schema::getColumnListing('Detail_Transaksi'));
+        $this->assertContains('nama', Schema::getColumnListing('pengguna'));
+        $this->assertContains('password', Schema::getColumnListing('pengguna'));
+        $this->assertContains('saldo', Schema::getColumnListing('pengguna'));
+        $this->assertContains('peran', Schema::getColumnListing('pengguna'));
+        $this->assertContains('remember_token', Schema::getColumnListing('pengguna'));
+        $this->assertContains('tahap_proses', Schema::getColumnListing('transaksi'));
+        $this->assertContains('metode_pengiriman', Schema::getColumnListing('transaksi'));
+        $this->assertContains('berat_kg', Schema::getColumnListing('detail_transaksi'));
+        $this->assertContains('harga_saat_transaksi', Schema::getColumnListing('detail_transaksi'));
+        $this->assertContains('kode_penarikan', Schema::getColumnListing('penarikan_saldo'));
+        $this->assertContains('jabatan', Schema::getColumnListing('pengurus'));
 
+        // Pastikan tabel lama yang redundan / berbahasa Inggris tidak dibuat lagi.
+        $this->assertFalse(Schema::hasTable('user'));
         $this->assertFalse(Schema::hasTable('users'));
-        $this->assertFalse(Schema::hasTable('transactions'));
-        $this->assertFalse(Schema::hasTable('waste_types'));
+        $this->assertFalse(Schema::hasTable('withdrawals'));
 
         app(WasteTypeSeeder::class)->run();
 
-        $this->assertDatabaseHas('Sampah', [
-            'category' => 'Kertas',
-            'Jenis_Sampah' => 'Kardus',
-            'Harga_Per_Kg' => 3800,
+        $this->assertDatabaseHas('jenis_sampah', [
+            'kategori' => 'Kertas',
+            'nama_sampah' => 'Kardus',
+            'harga_per_kg' => 3800,
         ]);
     }
 }

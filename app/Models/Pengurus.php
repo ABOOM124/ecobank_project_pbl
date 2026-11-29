@@ -4,32 +4,42 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Profil khusus untuk pengguna yang berperan sebagai admin/pengurus bank sampah.
+ * Data akun utama (nama, email, password) tetap berada di tabel `pengguna` agar tidak duplikat.
+ */
 class Pengurus extends Model
 {
-    protected $table = 'Pengurus';
+    protected $table = 'pengurus';
 
-    protected $primaryKey = 'ID_Pengurus';
+    protected $primaryKey = 'id_pengurus';
 
-    public $timestamps = false;
+    public const CREATED_AT = 'dibuat_pada';
+
+    public const UPDATED_AT = 'diperbarui_pada';
 
     protected $fillable = [
-        'ID_User',
-        'Nama',
-        'Email',
-        'Password',
-        'Role',
+        'id_pengguna',
+        'jabatan',
+        'aktif',
     ];
-
-    protected $hidden = ['Password'];
 
     protected function casts(): array
     {
-        return ['Password' => 'hashed'];
+        return [
+            'aktif' => 'boolean',
+        ];
     }
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'ID_User', 'ID_User');
+        return $this->belongsTo(User::class, 'id_pengguna', 'id_pengguna');
+    }
+
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(Transaction::class, 'id_pengurus', 'id_pengurus');
     }
 }

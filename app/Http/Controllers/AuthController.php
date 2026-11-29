@@ -12,21 +12,6 @@ use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
-    private const DISTRICTS = [
-        'Batam Kota',
-        'Batu Aji',
-        'Batu Ampar',
-        'Belakang Padang',
-        'Bengkong',
-        'Bulang',
-        'Galang',
-        'Lubuk Baja',
-        'Nongsa',
-        'Sagulung',
-        'Sei Beduk',
-        'Sekupang',
-    ];
-
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -51,23 +36,25 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'email' => ['required', 'email', 'max:254'],
             'password' => ['required', 'string'],
+            'remember' => ['sometimes', 'boolean'],
         ]);
 
         if ($validator->fails()) {
-            return $this->invalid($validator);
+            return $this->validationError($validator);
         }
 
-        $credentials = $validator->validated();
-        $credentials['email'] = mb_strtolower($credentials['email'], 'UTF-8');
-        $user = User::where('Email', $credentials['email'])->first();
-        if (! $user || ! Hash::check($credentials['password'], $user->getAuthPassword())) {
+        $data = $validator->validated();
+        $email = mb_strtolower($data['email'], 'UTF-8');
+        $user = User::where('email', $email)->first();
+
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
             return response()->json(['error' => 'Email atau password tidak sesuai.'], 401);
         }
 
-        Auth::login($user);
+        Auth::login($user, (bool) ($data['remember'] ?? false));
         $request->session()->regenerate();
 
-        return response()->json(['data' => $this->publicUser($request->user())]);
+        return response()->json(['data' => $this->publicUser($user)]);
     }
 
     private function register(Request $request): JsonResponse
@@ -75,26 +62,36 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:100'],
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:254', 'unique:user,Email'],
+            'email' => ['required', 'email', 'max:254', 'unique:pengguna,email'],
             'phone' => ['required', 'string', 'min:8', 'max:20', 'regex:/^[0-9+() -]{8,20}$/'],
-            'district' => ['required', Rule::in(self::DISTRICTS)],
+            'district' => ['required', Rule::in(config('ecobank.kecamatan'))],
             'password' => ['required', 'string', 'min:8', 'max:72'],
         ]);
 
         if ($validator->fails()) {
-            return $this->invalid($validator);
+            return $this->validationError($validator);
         }
 
         $data = $validator->validated();
-        $data['email'] = mb_strtolower($data['email'], 'UTF-8');
-        $data['address'] ??= $data['district'];
-        if (strlen($data['password']) > 72) {
-            return response()->json(['error' => 'Password maksimal 72 byte.'], 422);
-        }
-        $data['password_hash'] = $data['password'];
-        unset($data['password']);
 
-        $user = User::create($data);
+        // Bcrypt hanya membaca maksimal 72 byte (penting untuk karakter non-ASCII).
+        if (strlen($data['password']) > 72) {
+            return response()->json([
+                'error' => 'Password maksimal 72 byte.',
+                'errors' => ['password' => ['Password maksimal 72 byte.']],
+            ], 422);
+        }
+
+        $user = User::create([
+            'nama' => $data['name'],
+            'alamat' => $data['address'] ?? $data['district'],
+            'email' => mb_strtolower($data['email'], 'UTF-8'),
+            'telepon' => $data['phone'],
+            'kecamatan' => $data['district'],
+            'password' => $data['password'],
+            'peran' => 'pengguna',
+        ]);
+
         Auth::login($user);
         $request->session()->regenerate();
 
@@ -113,21 +110,13 @@ class AuthController extends Controller
     private function publicUser(User $user): array
     {
         return [
-            'id' => (int) $user->id,
-            'name' => $user->name,
-            'address' => $user->address,
+            'id' => (int) $user->id_pengguna,
+            'name' => $user->nama,
+            'address' => $user->alamat,
             'email' => $user->email,
-            'phone' => $user->phone,
-            'district' => $user->district,
-            'role' => $user->role,
+            'phone' => $user->telepon,
+            'district' => $user->kecamatan,
+            'role' => $user->peran,
         ];
-    }
-
-    private function invalid($validator): JsonResponse
-    {
-        return response()->json([
-            'error' => $validator->errors()->first(),
-            'errors' => $validator->errors(),
-        ], 422);
     }
 }

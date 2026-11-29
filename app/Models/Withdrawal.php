@@ -2,46 +2,46 @@
 
 namespace App\Models;
 
-use App\Services\AvailableBalanceService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Withdrawal extends Model
 {
+    protected $table = 'penarikan_saldo';
+
+    protected $primaryKey = 'id_penarikan';
+
+    public const CREATED_AT = 'dibuat_pada';
+
+    public const UPDATED_AT = 'diperbarui_pada';
+
     protected $fillable = [
-        'withdrawal_code',
-        'user_id',
-        'amount',
-        'payout_bank',
-        'payout_account_number',
-        'payout_account_name',
+        'kode_penarikan',
+        'id_pengguna',
+        'jumlah',
+        'bank_tujuan',
+        'nomor_rekening',
+        'nama_rekening',
         'status',
-        'rejection_reason',
-        'transfer_reference',
-        'reviewed_at',
-        'paid_at',
+        'alasan_penolakan',
+        'referensi_transfer',
+        'ditinjau_pada',
+        'dibayar_pada',
     ];
 
     protected function casts(): array
     {
         return [
-            'amount' => 'integer',
-            'payout_account_number' => 'encrypted',
-            'payout_account_name' => 'encrypted',
-            'reviewed_at' => 'datetime',
-            'paid_at' => 'datetime',
+            'jumlah' => 'integer',
+            'nomor_rekening' => 'encrypted',
+            'nama_rekening' => 'encrypted',
+            'ditinjau_pada' => 'datetime',
+            'dibayar_pada' => 'datetime',
         ];
     }
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'user_id', 'ID_User');
-    }
-
-    protected static function booted(): void
-    {
-        static::saved(function (Withdrawal $withdrawal): void {
-            app(AvailableBalanceService::class)->syncStoredBalance($withdrawal->user_id);
-        });
+        return $this->belongsTo(User::class, 'id_pengguna', 'id_pengguna');
     }
 }
