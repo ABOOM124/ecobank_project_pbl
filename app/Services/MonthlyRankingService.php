@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\DB;
  */
 class MonthlyRankingService
 {
+    /**
+     * Membangun data peringkat 100 kontributor teratas, 4 material terbanyak,
+     * serta posisi peringkat milik `$idPengguna` (jika diberikan) pada bulan berjalan.
+     */
     public function build(?int $idPengguna = null): array
     {
         $awalBulan = now()->startOfMonth();
@@ -117,6 +121,9 @@ class MonthlyRankingService
         ];
     }
 
+    /**
+     * Memformat angka berat desimal bergaya Indonesia (koma untuk desimal) tanpa nol berlebih di belakang.
+     */
     private function formatBerat(float $berat): string
     {
         return rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',');

@@ -12,21 +12,27 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsureRole
 {
+    /**
+     * Memeriksa sesi autentikasi dan mencocokkan peran pengguna dengan daftar `$roles` yang diizinkan.
+     */
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         $user = $request->user();
 
+        // Tolak jika pengguna belum login (JSON 401 untuk API, redirect ke halaman masuk untuk web).
         if (! $user) {
             return $request->expectsJson()
                 ? response()->json(['error' => 'Silakan masuk ke akun EcoBank terlebih dahulu.'], 401)
                 : redirect()->route('login');
         }
 
+        // Tolak jika peran pengguna tidak termasuk dalam daftar peran yang diizinkan pada route.
         if ($roles !== [] && ! in_array($user->peran, $roles, true)) {
             if ($request->expectsJson()) {
                 return response()->json(['error' => 'Akses tidak diizinkan.'], 403);
             }
 
+            // Arahkan pengguna web ke beranda yang sesuai dengan perannya masing-masing.
             return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'user.home');
         }
 

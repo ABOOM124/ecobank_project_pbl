@@ -5,6 +5,9 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Model Eloquent untuk master daftar jenis sampah dan harga per kilogram (`jenis_sampah`).
+ */
 class WasteType extends Model
 {
     protected $table = 'jenis_sampah';
@@ -30,6 +33,9 @@ class WasteType extends Model
         ];
     }
 
+    /**
+     * Seluruh baris rincian transaksi yang menggunakan jenis sampah ini.
+     */
     public function detailTransaksi(): HasMany
     {
         return $this->hasMany(TransactionDetail::class, 'id_sampah', 'id_sampah');

@@ -12,8 +12,16 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
+/**
+ * Controller API Penarikan Saldo (/api/withdrawals).
+ * Mengelola daftar penarikan, pengajuan penarikan oleh anggota, pembatalan,
+ * serta persetujuan, penolakan, dan pencatatan transfer oleh admin.
+ */
 class WithdrawalController extends Controller
 {
+    /**
+     * Mengembalikan daftar penarikan, saldo tersedia, minimal penarikan, dan rekening tersimpan (GET /api/withdrawals).
+     */
     public function index(Request $request, AvailableBalanceService $balanceService): JsonResponse
     {
         $user = $request->user();
@@ -48,6 +56,9 @@ class WithdrawalController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
+    /**
+     * Membuat permintaan penarikan saldo baru dan langsung menahan saldo tersedia anggota (POST /api/withdrawals).
+     */
     public function store(Request $request, AvailableBalanceService $balanceService): JsonResponse
     {
         $minimal = config('ecobank.minimal_penarikan');
@@ -117,6 +128,9 @@ class WithdrawalController extends Controller
         ], 201)->header('Cache-Control', 'private, no-store');
     }
 
+    /**
+     * Memproses aksi admin (`approve`, `reject`, `mark_paid`) pada permintaan penarikan (PUT /api/withdrawals/{id}).
+     */
     public function update(Request $request, int $id, AvailableBalanceService $balanceService): JsonResponse
     {
         $validator = Validator::make($request->all(), [
@@ -168,6 +182,9 @@ class WithdrawalController extends Controller
         });
     }
 
+    /**
+     * Membatalkan permintaan penarikan yang masih `pending` oleh anggota dan mengembalikan saldo tersedia.
+     */
     public function cancel(Request $request, int $id, AvailableBalanceService $balanceService): JsonResponse
     {
         return DB::transaction(function () use ($request, $id, $balanceService): JsonResponse {
@@ -193,6 +210,9 @@ class WithdrawalController extends Controller
         });
     }
 
+    /**
+     * Memformat model Withdrawal menjadi JSON; nomor rekening disamarkan untuk tampilan anggota dan penuh untuk admin.
+     */
     private function present(Withdrawal $penarikan, bool $tampilkanNomorPenuh): array
     {
         return [
@@ -214,6 +234,9 @@ class WithdrawalController extends Controller
         ];
     }
 
+    /**
+     * Menyamarkan nomor rekening dengan hanya menyisakan 4 digit terakhir.
+     */
     private function samarkanRekening(string $nomorRekening): string
     {
         return str_repeat('•', max(0, strlen($nomorRekening) - 4)).substr($nomorRekening, -4);

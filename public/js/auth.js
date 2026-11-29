@@ -1,3 +1,8 @@
+/**
+ * Skrip halaman autentikasi (Masuk & Daftar).
+ * Mengatur perpindahan mode form login/register, validasi konfirmasi password,
+ * pengiriman kredensial ke POST /api/auth, dan redirect sesuai peran akun.
+ */
 (() => {
     "use strict";
 
@@ -12,12 +17,14 @@
     const feedback = document.querySelector("[data-auth-feedback]");
     const switchCopy = document.querySelector("[data-auth-switch-copy]");
 
+    // Mengarahkan pengguna ke dashboard admin atau beranda anggota setelah autentikasi berhasil.
     const arahkanSesuaiPeran = (user) => {
         window.location.assign(
             user.role === "admin" ? url("/admin/dashboard") : url("/beranda"),
         );
     };
 
+    // Menampilkan pesan error jaringan atau pesan error validasi dari server.
     const tampilkanError = (error) => {
         feedback.classList.remove("is-success");
         feedback.textContent =
@@ -26,6 +33,7 @@
                 : error.message;
     };
 
+    // Mengganti tampilan antara mode "login" dan "register" tanpa memuat ulang halaman.
     const aturMode = (mode) => {
         const modeDaftar = mode === "register";
         shell.dataset.mode = mode;
@@ -50,10 +58,12 @@
         (modeDaftar ? registerForm : loginForm).querySelector("input")?.focus();
     };
 
+    // Tombol ganti mode antara Masuk dan Daftar.
     document.querySelectorAll("[data-auth-switch]").forEach((button) => {
         button.addEventListener("click", () => aturMode(button.dataset.authSwitch));
     });
 
+    // Handler submit form login.
     loginForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         feedback.classList.remove("is-success");
@@ -83,6 +93,7 @@
         }
     });
 
+    // Handler submit form pendaftaran akun baru (termasuk validasi kecocokan password).
     registerForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         feedback.classList.remove("is-success");
@@ -127,6 +138,7 @@
         }
     });
 
+    // Informasi saat pengguna menekan tautan "Lupa password".
     document.querySelector("[data-forgot-password]")?.addEventListener("click", () => {
         feedback.textContent =
             "Pemulihan password belum tersedia. Silakan hubungi pengelola EcoBank.";

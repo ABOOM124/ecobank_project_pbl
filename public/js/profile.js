@@ -1,3 +1,8 @@
+/**
+ * Skrip halaman Profil (digunakan baik oleh anggota maupun admin).
+ * Mengelola modal edit profil, pembaruan data/password via PUT /api/profile,
+ * serta memuat ringkasan statistik akun sesuai peran.
+ */
 (() => {
     "use strict";
 
@@ -12,18 +17,21 @@
     const fields = form.elements;
     const role = document.body.dataset.accountRole || "pengguna";
 
+    // Memperbarui textContent pada seluruh elemen yang cocok dengan selector.
     const setText = (selector, nilai) => {
         document.querySelectorAll(selector).forEach((el) => {
             el.textContent = nilai;
         });
     };
 
+    // Menampilkan pesan error pada area status profil.
     const tampilkanError = (error) => {
         feedback.hidden = false;
         feedback.classList.remove("is-success");
         feedback.textContent = error.message;
     };
 
+    // Membuka dialog edit profil dan memfokuskan input nama atau password sesuai tombol pemicu.
     document.querySelectorAll("[data-profile-edit-open]").forEach((button) => {
         button.addEventListener("click", () => {
             if (!dialog) return;
@@ -36,10 +44,12 @@
         });
     });
 
+    // Tutup dialog saat pengguna mengklik area backdrop di luar kotak dialog.
     dialog?.addEventListener("click", (event) => {
         if (event.target === dialog) dialog.close();
     });
 
+    // Memuat statistik ringkasan profil dari API sesuai peran (admin vs pengguna).
     const muatRingkasanPeran = async () => {
         try {
             if (role === "admin") {
@@ -80,6 +90,7 @@
         }
     };
 
+    // Handler submit form edit profil; menyertakan password hanya jika pengguna mengisinya.
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const button = form.querySelector('[type="submit"]');
@@ -108,6 +119,7 @@
                 }),
             });
 
+            // Sinkronkan tampilan profil dan header dengan data terbaru dari server.
             const user = hasil.data;
             setText("[data-profile-heading]", user.name);
             setText("[data-profile-email]", user.email);

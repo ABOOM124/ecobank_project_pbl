@@ -1,3 +1,9 @@
+/**
+ * Skrip halaman Antrian Transaksi & Laporan Bulanan (Admin).
+ * Mengelola daftar antrian setoran pending (pencarian, filter tahap & kategori),
+ * proses verifikasi bertahap (konfirmasi jemput -> mulai timbang -> simpan berat aktual -> selesai/batal),
+ * serta ringkasan statistik dan peringkat material bulanan.
+ */
 (() => {
     "use strict";
 
@@ -19,6 +25,7 @@
     const feedback = document.querySelector("[data-transaction-feedback]");
 
     let daftarTransaksi = [];
+    // Menyimpan konteks transaksi & aksi yang sedang dikonfirmasi pada dialog modal.
     let aksiTertunda = null;
 
     const tampilkanFeedback = (pesan) => {
@@ -30,6 +37,7 @@
     const bulanDipilih = () =>
         document.querySelector("[data-report-month]")?.value ?? "";
 
+    // Menghitung dan memperbarui metrik ringkasan bulanan (total transaksi, pending, berat & nilai disetujui).
     const perbaruiRingkasanBulan = () => {
         const bulan = bulanDipilih();
         const transaksiBulan = bulan
@@ -65,6 +73,7 @@
         }
     };
 
+    // Menampilkan 3 aktivitas transaksi terbaru pada bulan yang sedang dipilih.
     const renderAktivitasBulan = () => {
         const bulan = bulanDipilih();
         const transaksiBulan = bulan
@@ -98,6 +107,7 @@
         });
     };
 
+    // Merender tabel antrian transaksi pending sesuai kata kunci, tahap, dan kategori yang dipilih.
     const renderAntrian = () => {
         if (!transactionRows) return;
 
@@ -190,6 +200,7 @@
         renderAktivitasBulan();
     };
 
+    // Mengirim aksi perubahan tahap/status transaksi ke PUT /api/transactions/{id} lalu memperbarui state lokal.
     const jalankanAksi = async (transaksi, action, actualWeights = null) => {
         const hasil = await apiRequest(`/api/transactions/${transaksi.dbId}`, {
             method: "PUT",
@@ -224,6 +235,7 @@
         renderAntrian();
     };
 
+    // Membuka dialog input berat aktual (finalize_weighing) atau dialog konfirmasi pembatalan (cancel).
     const bukaDialogAksi = (transaksi, action) => {
         aksiTertunda = { transaksi, action };
 
@@ -381,6 +393,7 @@
         },
     );
 
+    // Mengambil data seluruh transaksi saat halaman dimuat.
     const muatData = async () => {
         try {
             const hasil = await apiRequest("/api/transactions");
@@ -389,24 +402,6 @@
         } catch (error) {
             const count = document.querySelector("[data-transaction-count]");
             if (count) count.textContent = error.message;
-        }
-
-        const wasteRankingList = document.querySelector("[data-monthly-waste-rankings]");
-        if (wasteRankingList) {
-            try {
-                const ranking = await apiRequest("/api/rankings");
-                const items = ranking.data.wasteRankings;
-                wasteRankingList.innerHTML = items.length
-                    ? items
-                          .map(
-                              (item, index) =>
-                                  `<div class="leaderboard-row"><span>#${index + 1}</span><b>${escapeHtml(item.name)}</b><strong>${escapeHtml(item.weight_label)} kg</strong></div>`,
-                          )
-                          .join("")
-                    : '<p class="inline-notice">Belum ada setoran disetujui bulan ini.</p>';
-            } catch (error) {
-                wasteRankingList.innerHTML = `<p class="inline-notice">${escapeHtml(error.message)}</p>`;
-            }
         }
     };
 

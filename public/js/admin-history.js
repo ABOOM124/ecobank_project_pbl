@@ -1,3 +1,8 @@
+/**
+ * Skrip halaman Riwayat Transaksi Admin.
+ * Membuka dialog modal yang menampilkan rincian jenis sampah per transaksi
+ * berdasarkan data JSON pada atribut `data-history-waste-types`.
+ */
 (() => {
     "use strict";
 
@@ -8,6 +13,7 @@
     const summary = dialog.querySelector("[data-history-waste-types-summary]");
     const list = dialog.querySelector("[data-history-waste-types-list]");
 
+    // Event delegation untuk tombol "Lihat jenis sampah" di setiap baris tabel riwayat.
     document.addEventListener("click", (event) => {
         const button = event.target.closest("[data-history-waste-types]");
         if (!button || !summary || !list) return;

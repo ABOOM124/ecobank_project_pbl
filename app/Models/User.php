@@ -6,6 +6,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
+/**
+ * Model Eloquent untuk tabel `pengguna` (mencakup anggota maupun admin EcoBank).
+ * Menangani autentikasi Laravel, enkripsi rekening, relasi transaksi/penarikan,
+ * serta sinkronisasi otomatis baris `pengurus` saat peran berubah.
+ */
 class User extends Authenticatable
 {
     protected $table = 'pengguna';
@@ -49,6 +54,9 @@ class User extends Authenticatable
         ];
     }
 
+    /**
+     * Memeriksa apakah akun ini memiliki peran `admin`.
+     */
     public function isAdmin(): bool
     {
         return $this->peran === 'admin';
@@ -71,6 +79,9 @@ class User extends Authenticatable
         return $inisial !== '' ? $inisial : 'U';
     }
 
+    /**
+     * Relasi 1-ke-1 ke profil pengurus (hanya ada jika pengguna berperan sebagai admin).
+     */
     public function pengurus(): HasOne
     {
         return $this->hasOne(Pengurus::class, 'id_pengguna', 'id_pengguna');
@@ -92,16 +103,25 @@ class User extends Authenticatable
         )->id_pengurus;
     }
 
+    /**
+     * Relasi 1-ke-banyak ke seluruh transaksi setoran sampah milik pengguna.
+     */
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class, 'id_pengguna', 'id_pengguna');
     }
 
+    /**
+     * Relasi 1-ke-banyak ke seluruh permintaan penarikan saldo milik pengguna.
+     */
     public function withdrawals(): HasMany
     {
         return $this->hasMany(Withdrawal::class, 'id_pengguna', 'id_pengguna');
     }
 
+    /**
+     * Hook model: otomatis membuat atau menghapus baris `pengurus` saat peran pengguna disimpan.
+     */
     protected static function booted(): void
     {
         static::saved(function (User $user): void {

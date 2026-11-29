@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Http\JsonResponse;
 
+/**
+ * Base controller untuk seluruh controller web dan API EcoBank.
+ */
 abstract class Controller
 {
     /**

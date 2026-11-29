@@ -11,8 +11,14 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Controller halaman Transaksi, Riwayat Bulanan, dan Ekspor CSV untuk admin.
+ */
 class ReportController extends Controller
 {
+    /**
+     * Mengarahkan rute lama `/admin/laporan` ke halaman transaksi dengan parameter bulan aktif.
+     */
     public function index(Request $request): RedirectResponse
     {
         $validator = Validator::make(
@@ -26,6 +32,9 @@ class ReportController extends Controller
         return redirect()->route('admin.transactions', ['month' => $bulan]);
     }
 
+    /**
+     * Menampilkan halaman antrian transaksi admin beserta ringkasan statistik bulan terpilih (/admin/transaksi).
+     */
     public function transactions(Request $request): View
     {
         [$bulan, $awalPeriode, $akhirPeriode] = $this->periodeBulan($request);
@@ -53,6 +62,9 @@ class ReportController extends Controller
         ]);
     }
 
+    /**
+     * Menampilkan halaman riwayat lengkap transaksi pada bulan terpilih (/admin/riwayat).
+     */
     public function history(Request $request): View
     {
         [$bulan, $awalPeriode, $akhirPeriode] = $this->periodeBulan($request);
@@ -92,6 +104,9 @@ class ReportController extends Controller
         ]);
     }
 
+    /**
+     * Mengekspor rincian transaksi bulan terpilih sebagai file CSV streaming (/admin/laporan.csv).
+     */
     public function export(Request $request): StreamedResponse
     {
         [$bulan, $awalPeriode, $akhirPeriode] = $this->periodeBulan($request);
@@ -168,6 +183,9 @@ class ReportController extends Controller
         return $nilai;
     }
 
+    /**
+     * Memvalidasi query parameter `month` (YYYY-MM) dan mengembalikan [kodeBulan, awalBulan, akhirBulan].
+     */
     private function periodeBulan(Request $request): array
     {
         $bulan = $request->query('month', now()->format('Y-m'));

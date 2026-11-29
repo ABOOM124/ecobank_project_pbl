@@ -7,8 +7,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
+/**
+ * Controller API pembaruan profil akun (digunakan oleh admin maupun anggota).
+ */
 class ProfileController extends Controller
 {
+    /**
+     * Memvalidasi dan menyimpan perubahan profil serta password opsional (PUT /api/profile).
+     */
     public function update(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -34,6 +40,7 @@ class ProfileController extends Controller
 
         $data = $validator->validated();
 
+        // Pastikan panjang password tidak melewati batas 72 byte algoritma Bcrypt.
         if (isset($data['password']) && strlen($data['password']) > 72) {
             return response()->json([
                 'error' => 'Password maksimal 72 byte.',

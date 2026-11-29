@@ -7,8 +7,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
+/**
+ * Controller halaman Daftar Anggota untuk admin (/admin/anggota).
+ */
 class MemberController extends Controller
 {
+    /**
+     * Menampilkan daftar anggota (dengan pencarian & paginasi) beserta ringkasan transaksi dan berat setoran.
+     */
     public function index(Request $request): View
     {
         $kataKunci = trim((string) $request->query('q', ''));

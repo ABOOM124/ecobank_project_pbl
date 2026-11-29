@@ -1,9 +1,17 @@
+/**
+ * Skrip halaman Penarikan Saldo (digunakan oleh pengguna dan admin).
+ * - Mode pengguna (`user-withdrawals`): form pengajuan penarikan, ringkasan saldo real-time,
+ *   tombol nominal cepat, pembatalan permintaan pending, dan auto-refresh.
+ * - Mode admin (`withdrawal-admin`): tabel permintaan penarikan, filter status,
+ *   serta aksi setujui, tolak, dan tandai dana sudah dikirim.
+ */
 (() => {
     "use strict";
 
     const { apiRequest, escapeHtml, formatRupiah, formatTanggalJam } = window.EcoBank;
 
     const feedback = document.querySelector("[data-withdrawal-feedback]");
+    // Menampilkan atau menyembunyikan pesan umpan balik (sukses/error).
     const setFeedback = (pesan, sukses = false) => {
         if (!feedback) return;
         feedback.hidden = !pesan;
@@ -11,6 +19,7 @@
         feedback.classList.toggle("is-success", sukses);
     };
 
+    // Pemetaan kode status penarikan dari API ke label bahasa Indonesia.
     const labelStatus = {
         pending: "Menunggu pemeriksaan",
         approved: "Disetujui · menunggu transfer",
@@ -19,6 +28,7 @@
         cancelled: "Dibatalkan",
     };
 
+    // Merender daftar riwayat penarikan pada tampilan pengguna dan membatasi tinggi scroll 5 item.
     const renderRiwayat = (daftar) => {
         const list = document.querySelector("[data-withdrawal-history]");
         if (!list) return;
@@ -52,6 +62,7 @@
         }
     };
 
+    // ===== MODE PENGGUNA: Pengajuan & Riwayat Penarikan =====
     if (document.body.dataset.page === "user-withdrawals") {
         const form = document.querySelector("[data-withdrawal-form]");
         const amountInput = form?.elements.namedItem("amount");
@@ -65,6 +76,7 @@
         let nominalMinimal = 5000;
         let sedangMemuat = false;
 
+        // Memperbarui panel ringkasan (nominal, sisa saldo, rekening tujuan) secara langsung saat user mengetik.
         const renderRingkasan = () => {
             const nominal = Math.max(0, Number(amountInput?.value) || 0);
             document.querySelector("[data-withdrawal-summary-amount]").textContent = formatRupiah(nominal);
@@ -82,6 +94,7 @@
                 nameInput?.value.trim() || "";
         };
 
+        // Memuat saldo tersedia, rekening tersimpan, dan daftar riwayat penarikan dari GET /api/withdrawals.
         const muatDataPengguna = async () => {
             if (sedangMemuat) return;
             sedangMemuat = true;
@@ -216,6 +229,7 @@
         }, 30000);
     }
 
+    // ===== MODE ADMIN: Verifikasi & Pencairan Penarikan =====
     if (document.body.dataset.page === "withdrawal-admin") {
         let daftarPenarikan = [];
         const filter = document.querySelector("[data-withdrawal-admin-filter]");
@@ -223,6 +237,7 @@
         const count = document.querySelector("[data-withdrawal-admin-count]");
         let sedangMemuat = false;
 
+        // Merender tabel penarikan admin sesuai status yang dipilih pada dropdown filter.
         const renderAdmin = () => {
             const statusDipilih = filter.value;
             const tampil = daftarPenarikan.filter(
@@ -254,6 +269,7 @@
                 : '<tr><td colspan="6">Tidak ada permintaan dengan status ini.</td></tr>';
         };
 
+        // Memuat seluruh permintaan penarikan anggota untuk dikelola admin.
         const muatDataAdmin = async () => {
             if (sedangMemuat) return;
             sedangMemuat = true;

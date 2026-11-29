@@ -9,8 +9,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
+/**
+ * Controller API CRUD daftar harga dan jenis sampah (/api/prices).
+ */
 class WasteTypeController extends Controller
 {
+    /**
+     * Mengembalikan seluruh jenis sampah aktif terurut berdasarkan kategori dan nama (GET /api/prices).
+     */
     public function index(): JsonResponse
     {
         $daftarSampah = WasteType::query()
@@ -23,6 +29,9 @@ class WasteTypeController extends Controller
         return response()->json(['data' => $daftarSampah]);
     }
 
+    /**
+     * Menambahkan jenis sampah baru jika belum ada kombinasi kategori & nama yang sama (POST /api/prices).
+     */
     public function store(Request $request): JsonResponse
     {
         $data = $this->validasiInput($request);
@@ -49,6 +58,9 @@ class WasteTypeController extends Controller
         return response()->json(['data' => $this->present($item)], 201);
     }
 
+    /**
+     * Memperbarui nama, kategori, atau harga jenis sampah tertentu (PUT /api/prices/{id}).
+     */
     public function update(Request $request, int $id): JsonResponse
     {
         $item = WasteType::where('aktif', true)->find($id);
@@ -80,6 +92,9 @@ class WasteTypeController extends Controller
         return response()->json(['data' => $this->present($item)]);
     }
 
+    /**
+     * Menghapus jenis sampah secara aman jika belum pernah digunakan di transaksi (DELETE /api/prices/{id}).
+     */
     public function destroy(int $id): JsonResponse
     {
         return DB::transaction(function () use ($id): JsonResponse {
@@ -102,6 +117,9 @@ class WasteTypeController extends Controller
         });
     }
 
+    /**
+     * Memvalidasi payload tambah/ubah jenis sampah (nama, kategori yang diizinkan, harga > 0).
+     */
     private function validasiInput(Request $request): array|JsonResponse
     {
         $validator = Validator::make($request->all(), [
@@ -115,6 +133,9 @@ class WasteTypeController extends Controller
             : $validator->validated();
     }
 
+    /**
+     * Memformat model WasteType menjadi struktur JSON standar untuk frontend.
+     */
     private function present(WasteType $item): array
     {
         return [

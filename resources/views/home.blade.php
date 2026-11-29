@@ -10,7 +10,10 @@
     <meta name="description"
         content="EcoBank membantu Anda mengelola sampah, menabung, dan menjaga lingkungan dengan lebih mudah." />
     <title>EcoBank — Kelola Sampah, Jaga Lingkungan</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://images.unsplash.com" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="{{ asset('style.css') }}" />
 </head>
 

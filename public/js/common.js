@@ -1,3 +1,8 @@
+/**
+ * Modul utilitas global EcoBank (`window.EcoBank`).
+ * Menyediakan helper URL, CSRF, formatting angka/tanggal, wrapper fetch API,
+ * serta handler global untuk menu mobile, dropdown profil, dan dialog logout.
+ */
 (() => {
     "use strict";
 
@@ -6,6 +11,7 @@
         document.querySelector('meta[name="base-url"]')?.content ?? ""
     ).replace(/\/+$/, "");
 
+    // Formatter angka standar lokal Indonesia (tanpa desimal untuk rupiah, maks 2 desimal untuk berat kg).
     const formatAngkaRupiah = new Intl.NumberFormat("id-ID", {
         maximumFractionDigits: 0,
     });
@@ -13,15 +19,18 @@
         maximumFractionDigits: 2,
     });
 
+    // Menggabungkan path relatif dengan baseUrl aplikasi (melewati URL penuh http/https).
     const url = (path) => {
         if (/^https?:\/\//i.test(path)) return path;
         const cleanPath = path.startsWith("/") ? path : `/${path}`;
         return `${baseUrl}${cleanPath}`;
     };
 
+    // Membaca token CSRF Laravel dari tag <meta name="csrf-token">.
     const csrfToken = () =>
         document.querySelector('meta[name="csrf-token"]')?.content ?? "";
 
+    // Mencegah XSS dengan meng-escape karakter HTML khusus sebelum disisipkan ke innerHTML.
     const escapeHtml = (nilai) =>
         String(nilai ?? "").replace(/[&<>"']/g, (karakter) => ({
             "&": "&amp;",
@@ -31,15 +40,19 @@
             "'": "&#39;",
         })[karakter]);
 
+    // Memformat angka menjadi teks mata uang Rupiah, misal "Rp 15.000".
     const formatRupiah = (nilai) =>
         `Rp ${formatAngkaRupiah.format(Number(nilai) || 0)}`;
 
+    // Memformat angka berat menjadi satuan kilogram, misal "2,5 kg".
     const formatBerat = (nilai) =>
         `${formatAngkaBerat.format(Number(nilai) || 0)} kg`;
 
+    // Memformat angka bulat dengan pemisah ribuan lokal Indonesia.
     const formatAngka = (nilai) =>
         formatAngkaRupiah.format(Number(nilai) || 0);
 
+    // Memformat timestamp ISO/SQL menjadi tanggal dan jam lokal Indonesia.
     const formatTanggalJam = (nilai) => {
         if (!nilai) return "—";
         return new Intl.DateTimeFormat("id-ID", {
@@ -48,6 +61,7 @@
         }).format(new Date(nilai));
     };
 
+    // Mengambil maksimal 2 huruf inisial dari nama pengguna untuk avatar.
     const inisial = (nama) =>
         String(nama ?? "")
             .trim()
@@ -101,6 +115,7 @@
         return hasil;
     };
 
+    // Mengubah status dan tahap (stage) transaksi dari server menjadi label bahasa Indonesia.
     const labelStatusTransaksi = (transaksi) => {
         if (transaksi.status === "approved") return "Disetujui";
         if (transaksi.status === "cancelled") return "Dibatalkan";
@@ -116,6 +131,7 @@
         return `Pending · ${labelTahap[transaksi.stage] ?? "Menunggu proses"}`;
     };
 
+    // Memperbarui semua elemen badge penghitung transaksi pending di halaman.
     const perbaruiBadgePending = (jumlah) => {
         document
             .querySelectorAll("[data-pending-count], [data-pending-total]")
@@ -167,6 +183,7 @@
         });
     });
 
+    // Tutup dropdown profil saat pengguna mengklik area di luar kontrol profil.
     document.addEventListener("click", (event) => {
         document.querySelectorAll("[data-profile-control]").forEach((control) => {
             if (control.contains(event.target)) return;
@@ -178,6 +195,7 @@
         });
     });
 
+    // Tutup dropdown profil saat tombol Escape ditekan dan kembalikan fokus ke tombol toggle.
     document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;
         document.querySelectorAll("[data-profile-control]").forEach((control) => {
@@ -190,7 +208,7 @@
         });
     });
 
-    // Dialog konfirmasi keluar akun.
+    // Dialog konfirmasi keluar akun (dibuat dinamis dan dikirim ke POST /api/auth).
     const tombolLogout = document.querySelectorAll("[data-profile-logout]");
     if (tombolLogout.length) {
         const dialogLogout = document.createElement("dialog");
@@ -259,6 +277,7 @@
             });
     }
 
+    // Ekspos utilitas ke global agar bisa digunakan oleh skrip halaman lain.
     window.EcoBank = {
         url,
         apiRequest,

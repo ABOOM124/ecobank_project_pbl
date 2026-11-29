@@ -14,8 +14,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
+/**
+ * Controller API Transaksi Setor Sampah dan Ringkasan Dashboard Admin.
+ * Menangani daftar transaksi, pengajuan setoran baru, pembaruan tahap verifikasi/penimbangan,
+ * pembatalan, serta agregasi statistik dan grafik dashboard.
+ */
 class TransactionController extends Controller
 {
+    /**
+     * Mengembalikan daftar 200 transaksi terbaru beserta ringkasan saldo, berat disetujui, dan jumlah pending.
+     * Admin melihat semua transaksi; anggota hanya melihat transaksi miliknya sendiri (GET /api/transactions).
+     */
     public function index(Request $request, AvailableBalanceService $balanceService): JsonResponse
     {
         $user = $request->user();
@@ -61,6 +70,9 @@ class TransactionController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
+    /**
+     * Menghitung ringkasan KPI dashboard admin dan data grafik berat setoran sesuai periode 7d/30d/12m (GET /api/dashboard).
+     */
     public function dashboard(Request $request): JsonResponse
     {
         $validator = Validator::make($request->query(), [
@@ -117,6 +129,9 @@ class TransactionController extends Controller
         ]])->header('Cache-Control', 'private, no-store');
     }
 
+    /**
+     * Membuat permintaan setoran sampah baru dari anggota dengan satu atau banyak jenis sampah (POST /api/transactions).
+     */
     public function store(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
@@ -181,6 +196,11 @@ class TransactionController extends Controller
         ], 201);
     }
 
+    /**
+     * Memperbarui transaksi berdasarkan peran dan aksi (PUT /api/transactions/{id}).
+     * - Pengguna: `edit` atau `cancel` sebelum diproses pengurus.
+     * - Admin: `confirm_pickup`, `start_weighing`, `finalize_weighing`, atau `cancel`.
+     */
     public function update(Request $request, int $id, AvailableBalanceService $balanceService): JsonResponse
     {
         $user = $request->user();
@@ -250,6 +270,9 @@ class TransactionController extends Controller
         });
     }
 
+    /**
+     * Memproses aksi edit jenis sampah/metode pengiriman oleh anggota selama tahap masih `requested`.
+     */
     private function prosesEditPengguna(Transaction $transaksi, array $data): JsonResponse
     {
         if ($transaksi->status !== 'pending' || $transaksi->tahap_proses !== 'requested') {
@@ -280,6 +303,9 @@ class TransactionController extends Controller
         return response()->json(['data' => $this->present($transaksi->fresh(['details.wasteType', 'user']))]);
     }
 
+    /**
+     * Menyimpan berat aktual setiap item, menghitung subtotal, menyetujui transaksi, dan menyinkronkan saldo anggota.
+     */
     private function selesaikanPenimbangan(
         Transaction $transaksi,
         array $data,
@@ -324,6 +350,9 @@ class TransactionController extends Controller
         return response()->json(['data' => $this->present($transaksi->fresh(['details.wasteType', 'user']))]);
     }
 
+    /**
+     * Memeriksa apakah anggota diizinkan membatalkan transaksi pada status dan tahap proses saat ini.
+     */
     private function penggunaBolehBatal(Transaction $transaksi, string $aksi): bool
     {
         if ($aksi !== 'cancel' || $transaksi->status !== 'pending') {
@@ -334,6 +363,9 @@ class TransactionController extends Controller
             || ($transaksi->metode_pengiriman === 'self_delivery' && $transaksi->tahap_proses === 'weighing');
     }
 
+    /**
+     * Mesin status (state machine) untuk memvalidasi transisi `tahap_proses` transaksi yang sah.
+     */
     private function tentukanTahapBerikutnya(Transaction $transaksi, string $aksi): ?string
     {
         if ($transaksi->status !== 'pending') {
@@ -354,6 +386,9 @@ class TransactionController extends Controller
         };
     }
 
+    /**
+     * Menyusun array titik grafik berat setoran per hari (7d/30d) atau per bulan (12m) lengkap dengan label kosong 0 kg.
+     */
     private function bangunDataGrafik(string $periode, Carbon $awalGrafik, $beratPerTanggal): array
     {
         $hasil = [];
@@ -392,6 +427,9 @@ class TransactionController extends Controller
         return $hasil;
     }
 
+    /**
+     * Memformat model Transaction beserta rincian itemnya menjadi payload JSON konsisten untuk frontend.
+     */
     private function present(Transaction $transaksi): array
     {
         $items = $transaksi->details->map(function (TransactionDetail $detail): array {

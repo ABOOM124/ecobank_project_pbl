@@ -1,3 +1,8 @@
+/**
+ * Skrip halaman Kelola Harga Sampah (Admin).
+ * Mengelola CRUD jenis sampah dan harga per kg melalui /api/prices,
+ * termasuk pencarian real-time, pengelompokan per kategori, serta dialog tambah/ubah.
+ */
 (() => {
     "use strict";
 
@@ -11,6 +16,7 @@
 
     let daftarHarga = [];
 
+    // Merender kartu daftar harga per kategori dengan filter kata kunci pencarian.
     const renderHarga = (kataKunci = "") => {
         const query = kataKunci.trim().toLocaleLowerCase("id");
 
@@ -43,6 +49,7 @@
         if (total) total.textContent = `${daftarHarga.length} jenis sampah`;
     };
 
+    // Membuka dialog tambah jenis sampah (item = null) atau ubah harga (item terisi).
     const bukaDialogHarga = (item = null) => {
         priceForm.reset();
         priceForm.elements.id.value = item?.id ?? "";
@@ -56,6 +63,7 @@
         priceForm.elements.name.focus();
     };
 
+    // Mengambil daftar jenis sampah aktif dari GET /api/prices.
     const muatHarga = async () => {
         priceNotice.textContent = "Memuat daftar harga...";
         try {
@@ -76,6 +84,7 @@
 
     searchInput?.addEventListener("input", (event) => renderHarga(event.target.value));
 
+    // Event delegation untuk tombol ubah dan hapus pada setiap baris jenis sampah.
     document.querySelector(".price-grid")?.addEventListener("click", async (event) => {
         const tombolEdit = event.target.closest("[data-edit-price]");
         if (tombolEdit) {
@@ -112,6 +121,7 @@
         .querySelector("[data-dialog-cancel]")
         ?.addEventListener("click", () => priceDialog.close());
 
+    // Handler submit form tambah (POST) atau ubah (PUT) harga jenis sampah.
     priceForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!priceForm.reportValidity()) return;

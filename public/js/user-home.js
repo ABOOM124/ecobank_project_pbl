@@ -1,3 +1,8 @@
+/**
+ * Skrip halaman Beranda Pengguna.
+ * Menampilkan saldo terbaru, podium 3 kontributor teratas, peringkat pengguna saat ini,
+ * material terbanyak bulan ini, serta melakukan refresh saldo otomatis secara berkala.
+ */
 (() => {
     "use strict";
 
@@ -10,6 +15,7 @@
         status.textContent = pesan;
     };
 
+    // Mengambil saldo tersedia pengguna dari ringkasan GET /api/transactions.
     const muatSaldo = async () => {
         try {
             const hasil = await apiRequest("/api/transactions");
@@ -20,6 +26,7 @@
         }
     };
 
+    // Mengambil dan merender podium, daftar 3 kontributor teratas, posisi user, serta material terpopuler.
     const muatPeringkat = async () => {
         const podium = document.querySelector("[data-ranking-podium]");
         const contributorList = document.querySelector("[data-top-contributors]");
@@ -29,6 +36,7 @@
             const hasil = await apiRequest("/api/rankings");
             const { rankings, wasteRankings, currentUser } = hasil.data;
             const tigaTeratas = rankings.slice(0, 3);
+            // Urutan visual podium: kiri (#2), tengah (#1), kanan (#3).
             const kelasPodium = ["person-second", "person-first", "person-third"];
             const urutanPodium = [tigaTeratas[1], tigaTeratas[0], tigaTeratas[2]];
 
@@ -96,9 +104,11 @@
         }
     };
 
+    // Muat data awal saat halaman dibuka.
     muatSaldo();
     muatPeringkat();
 
+    // Refresh saldo otomatis setiap 30 detik atau saat tab kembali aktif (mencegah request bertumpuk).
     let sedangRefresh = false;
     const refreshOtomatis = async () => {
         if (document.hidden || sedangRefresh) return;

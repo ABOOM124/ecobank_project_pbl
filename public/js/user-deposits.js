@@ -1,3 +1,8 @@
+/**
+ * Skrip halaman Setor Sampah dan Riwayat Setoran Pengguna.
+ * Mengelola daftar harga sampah, form pengajuan setoran baru (jemput/antar mandiri),
+ * tabel riwayat setoran, modal rincian jenis sampah, serta aksi edit dan batalkan setoran.
+ */
 (() => {
     "use strict";
 
@@ -9,15 +14,18 @@
     const userEditDialog = document.querySelector("[data-user-edit-dialog]");
     const userEditForm = document.querySelector("[data-user-edit-form]");
 
+    // Cache daftar transaksi pengguna dan transaksi yang sedang dibuka pada modal edit.
     let transaksiPengguna = [];
     let transaksiDiedit = null;
 
+    // Menampilkan notifikasi status di bagian atas halaman.
     const tampilkanStatus = (pesan) => {
         if (!statusEl) return;
         statusEl.hidden = false;
         statusEl.textContent = pesan;
     };
 
+    // Mengubah status dan tahap (stage) setoran menjadi teks yang mudah dipahami pengguna.
     const labelStatus = (transaksi) => {
         if (transaksi.status === "approved") return "Selesai";
         if (transaksi.status === "cancelled") return "Dibatalkan";
@@ -34,6 +42,7 @@
         return labelTahap[transaksi.stage] || "Menunggu proses";
     };
 
+    // Membatasi tinggi tabel riwayat penuh maksimal 5 baris agar tetap rapi dan dapat di-scroll.
     const aturScrollRiwayat = () => {
         const wrapper = document.querySelector("[data-deposit-history-scroll]");
         if (!wrapper || !historyBody?.hasAttribute("data-full-history")) return;
@@ -54,6 +63,7 @@
         wrapper.style.maxHeight = `${Math.ceil(tinggiHeader + tinggiLimaBaris)}px`;
     };
 
+    // Merender tabel riwayat (atau daftar permintaan menunggu) beserta ringkasan berat, saldo, dan pending.
     const renderRiwayat = (daftar, ringkasan) => {
         if (historyBody) {
             const hanyaMenunggu = historyBody.hasAttribute("data-deposit-requests");
@@ -125,6 +135,7 @@
         if (elPending) elPending.textContent = `${Number(ringkasan.pendingCount)} setoran`;
     };
 
+    // Mengambil daftar transaksi pengguna dari GET /api/transactions.
     const muatRiwayat = async () => {
         try {
             const hasil = await apiRequest("/api/transactions");
@@ -135,6 +146,7 @@
         }
     };
 
+    // Mengambil daftar harga sampah aktif dari GET /api/prices untuk tabel harga, checkbox setor, dan dropdown edit.
     const muatHarga = async () => {
         const pesanHarga = document.querySelector("[data-user-price-status]");
         try {
@@ -318,6 +330,7 @@
         userEditDialog?.close();
     });
 
+    // Event delegation untuk tombol lihat rincian sampah, edit setoran, dan batalkan setoran.
     document.addEventListener("click", async (event) => {
         const tombolDetail = event.target.closest("[data-user-view-waste-types]");
         if (tombolDetail && wasteTypesDialog) {
@@ -380,6 +393,7 @@
         .querySelector("[data-user-waste-types-close]")
         ?.addEventListener("click", () => wasteTypesDialog?.close());
 
+    // Inisialisasi pemuatan harga dan riwayat hanya jika elemen terkait ada di halaman saat ini.
     if (document.querySelector("[data-user-price-list], [data-deposit-types], [data-user-edit-type]")) {
         muatHarga();
     }

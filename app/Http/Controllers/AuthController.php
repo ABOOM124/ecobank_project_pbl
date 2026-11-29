@@ -10,8 +10,14 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
+/**
+ * Controller API autentikasi EcoBank (cek sesi login, masuk, daftar akun baru, dan keluar).
+ */
 class AuthController extends Controller
 {
+    /**
+     * Mengembalikan data profil pengguna yang sedang login (GET /api/auth/me).
+     */
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -21,6 +27,9 @@ class AuthController extends Controller
             : response()->json(['error' => 'Silakan masuk ke akun EcoBank terlebih dahulu.'], 401);
     }
 
+    /**
+     * Dispatcher utama endpoint POST /api/auth berdasarkan field `action` (login, register, logout).
+     */
     public function handle(Request $request): JsonResponse
     {
         return match ($request->input('action')) {
@@ -31,6 +40,9 @@ class AuthController extends Controller
         };
     }
 
+    /**
+     * Memverifikasi email dan password lalu membuat sesi login Laravel.
+     */
     private function login(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
@@ -57,6 +69,9 @@ class AuthController extends Controller
         return response()->json(['data' => $this->publicUser($user)]);
     }
 
+    /**
+     * Mendaftarkan akun anggota baru (`peran = pengguna`) dan langsung meloginkannya.
+     */
     private function register(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
@@ -98,6 +113,9 @@ class AuthController extends Controller
         return response()->json(['data' => $this->publicUser($user)], 201);
     }
 
+    /**
+     * Mengakhiri sesi pengguna, menghapus data sesi, dan meregenerasi CSRF token.
+     */
     private function logout(Request $request): JsonResponse
     {
         Auth::logout();
@@ -107,6 +125,9 @@ class AuthController extends Controller
         return response()->json(['data' => ['loggedOut' => true]]);
     }
 
+    /**
+     * Memformat data model User menjadi payload JSON publik yang aman untuk frontend.
+     */
     private function publicUser(User $user): array
     {
         return [

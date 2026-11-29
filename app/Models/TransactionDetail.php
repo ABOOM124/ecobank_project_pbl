@@ -5,6 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Model Eloquent untuk rincian item per jenis sampah dalam sebuah transaksi (`detail_transaksi`).
+ * Menyimpan berat aktual (kg), harga satuan saat transaksi dibuat, dan subtotal nilai (Rp).
+ */
 class TransactionDetail extends Model
 {
     protected $table = 'detail_transaksi';
@@ -30,11 +34,17 @@ class TransactionDetail extends Model
         ];
     }
 
+    /**
+     * Header transaksi induk yang menaungi item ini.
+     */
     public function transaction(): BelongsTo
     {
         return $this->belongsTo(Transaction::class, 'id_transaksi', 'id_transaksi');
     }
 
+    /**
+     * Master jenis sampah yang disetorkan pada baris rincian ini.
+     */
     public function wasteType(): BelongsTo
     {
         return $this->belongsTo(WasteType::class, 'id_sampah', 'id_sampah');

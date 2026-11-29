@@ -6,6 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Model Eloquent untuk header transaksi setoran sampah (`transaksi`).
+ * Menyimpan kode transaksi, status, tahap proses, metode pengiriman, serta relasi pengguna & rincian item.
+ */
 class Transaction extends Model
 {
     protected $table = 'transaksi';
@@ -43,11 +47,17 @@ class Transaction extends Model
         return $this->hasMany(TransactionDetail::class, 'id_transaksi', 'id_transaksi');
     }
 
+    /**
+     * Anggota pemilik transaksi setoran ini.
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_pengguna', 'id_pengguna');
     }
 
+    /**
+     * Pengurus/admin yang memproses atau menyetujui transaksi ini.
+     */
     public function pengurus(): BelongsTo
     {
         return $this->belongsTo(Pengurus::class, 'id_pengurus', 'id_pengurus');

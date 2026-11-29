@@ -5,6 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Model Eloquent untuk permintaan penarikan saldo anggota (`penarikan_saldo`).
+ * Data nomor dan nama rekening otomatis dienkripsi saat disimpan di database.
+ */
 class Withdrawal extends Model
 {
     protected $table = 'penarikan_saldo';
@@ -40,6 +44,9 @@ class Withdrawal extends Model
         ];
     }
 
+    /**
+     * Anggota yang mengajukan permintaan penarikan saldo ini.
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_pengguna', 'id_pengguna');

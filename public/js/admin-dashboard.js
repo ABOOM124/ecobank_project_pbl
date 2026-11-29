@@ -1,3 +1,9 @@
+/**
+ * Skrip halaman Dashboard Admin.
+ * Memuat statistik ringkasan (anggota, transaksi, berat, nilai, pending),
+ * merender grafik batang berat setoran berdasarkan periode (7d/30d/12m),
+ * serta menampilkan 3 transaksi terbaru.
+ */
 (() => {
     "use strict";
 
@@ -26,6 +32,7 @@
     // Penanda request agar respon periode lama tidak menimpa periode yang baru dipilih.
     let nomorRequestGrafik = 0;
 
+    // Mengambil data ringkasan dan series grafik dari GET /api/dashboard lalu merender ke DOM.
     const muatRingkasanDashboard = async (periode = "7d") => {
         const requestId = ++nomorRequestGrafik;
         if (chartFeedback) {
@@ -104,6 +111,7 @@
         }
     };
 
+    // Mengambil 3 transaksi terakhir untuk widget aktivitas terbaru di dashboard.
     const muatTransaksiTerbaru = async () => {
         if (!recentList) return;
 

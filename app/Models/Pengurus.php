@@ -33,11 +33,17 @@ class Pengurus extends Model
         ];
     }
 
+    /**
+     * Relasi balik ke akun utama pada tabel `pengguna`.
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_pengguna', 'id_pengguna');
     }
 
+    /**
+     * Daftar transaksi setoran yang pernah diproses/disetujui oleh pengurus ini.
+     */
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class, 'id_pengurus', 'id_pengurus');

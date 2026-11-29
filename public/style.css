@@ -17,6 +17,7 @@
 
 html {
     scroll-behavior: smooth;
+    scrollbar-gutter: stable;
 }
 
 body {
@@ -84,10 +85,10 @@ button {
     position: fixed;
     z-index: -1;
     top: 0;
-    left: 50%;
-    width: 100vw;
+    right: 0;
+    left: 0;
+    width: 100%;
     height: 72px;
-    transform: translateX(-50%);
     border-bottom: 1px solid rgba(11, 75, 63, 0.08);
     background: rgba(243, 245, 242, 0.68);
     -webkit-backdrop-filter: blur(18px) saturate(145%);
@@ -1484,7 +1485,7 @@ button {
 
 .transaction-layout {
     display: grid;
-    grid-template-columns: minmax(0, 2.45fr) minmax(225px, 0.9fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
     gap: 17px;
     margin-bottom: 22px;
@@ -2041,10 +2042,10 @@ button {
     left: 0;
     display: flex;
     width: 100%;
-    height: 76px;
+    height: 72px;
     align-items: center;
     justify-content: space-between;
-    padding: 0 max(calc((100% - 1120px) / 2), 6.5%);
+    padding: 0 max(calc((100% - 1180px) / 2), 30px);
 }
 
 .landing-header .brand {
@@ -2766,8 +2767,8 @@ button {
     }
 
     .site-header {
-        height: 66px;
-        padding: 0 23px;
+        height: 64px;
+        padding: 0 18px;
     }
 
     .landing-header .menu-toggle {

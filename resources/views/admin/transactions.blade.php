@@ -116,18 +116,6 @@
                 <span class="pagination-label">EcoBank · Setoran sampah</span>
             </div>
         </article>
-
-        <aside class="panel leaderboard-panel">
-            <div class="panel-heading">
-                <div>
-                    <h2>Peringkat sampah bulan ini</h2>
-                    <p>Setoran terbanyak berdasarkan jenis</p>
-                </div>
-            </div>
-            <div class="leaderboard-list" data-monthly-waste-rankings>
-                <p class="inline-notice">Memuat peringkat material...</p>
-            </div>
-        </aside>
     </section>
 
     <section class="panel recent-panel">

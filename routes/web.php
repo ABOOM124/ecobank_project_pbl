@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * Definisi seluruh rute web (halaman Blade) dan endpoint API JSON EcoBank.
+ * Menggunakan middleware `auth` untuk proteksi login dan `role:<peran>` untuk pembatasan akses admin/pengguna.
+ */
+
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\ProfileController;
