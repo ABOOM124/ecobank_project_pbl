@@ -1,0 +1,9 @@
+* **🔴 Tier S — Wajib (Kelihatan Saat Demo)**
+1. **Tarik semua gagal jika saldo bukan kelipatan Rp 1.000:** `withdrawals.blade.php` & `withdrawals.js` — saldo seperti Rp 16.250 ditolak karena `step="1000"`. Ubah jadi `step="1"`.
+2. **Setoran `pending` muncul di peringkat (`0 kg`):** `MonthlyRankingService.php` — user baru setor langsung tampil di leaderboard sebelum ditimbang. Filter hanya transaksi yang sudah selesai/tervalidasi.
+3. **Pesan sukses berwarna merah:** `style.css`, `withdrawals.js`, `user-deposits.js` — notifikasi sukses memakai gaya error (`#a34c40`). Tambahkan styling `.user-status.is-success`.
+* **🟠 Tier A — Nilai Plus (UI & Interaksi)**
+4. **`<select>` & `<textarea>` di modal Edit Setoran polos:** `app.blade.php`, `user_deposit_modals.blade.php`, `style.css` — styling form belum menyasar elemen di modal tersebut.
+5. **Grafik `12 bulan` (`12m`) meluber:** `style.css` & `admin-dashboard.js` — bar grafik melebar keluar container saat filter `12m` dipilih.
+6. **Hint saldo tidak update:** `withdrawals.js` — teks petunjuk tetap bilang saldo belum cukup meski tombol aktif setelah pembatalan penarikan.
+7. **Klik Cancel di prompt transfer tetap ubah status jadi `paid`:** `withdrawals.js` — pembatalan prompt referensi transfer tidak menghentikan proses ubah status.
