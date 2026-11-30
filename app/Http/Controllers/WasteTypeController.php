@@ -6,45 +6,29 @@ use App\Models\WasteType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
-/**
- * Controller API CRUD daftar harga dan jenis sampah (/api/prices).
- */
 class WasteTypeController extends Controller
 {
-    /**
-     * Mengembalikan seluruh jenis sampah aktif terurut berdasarkan kategori dan nama (GET /api/prices).
-     */
     public function index(): JsonResponse
     {
-        $daftarSampah = WasteType::query()
-            ->where('aktif', true)
+        $items = WasteType::where('aktif', true)
             ->orderBy('kategori')
             ->orderBy('nama_sampah')
             ->get()
             ->map(fn (WasteType $item): array => $this->present($item));
 
-        return response()->json(['data' => $daftarSampah]);
+        return response()->json(['data' => $items]);
     }
 
-    /**
-     * Menambahkan jenis sampah baru jika belum ada kombinasi kategori & nama yang sama (POST /api/prices).
-     */
     public function store(Request $request): JsonResponse
     {
-        $data = $this->validasiInput($request);
+        $data = $this->validateWasteType($request);
         if ($data instanceof JsonResponse) {
             return $data;
         }
 
-        $sudahAda = WasteType::query()
-            ->where('kategori', $data['category'])
-            ->where('nama_sampah', $data['name'])
-            ->exists();
-
-        if ($sudahAda) {
+        if ($this->isDuplicate($data['category'], $data['name'])) {
             return response()->json(['error' => 'Jenis sampah tersebut sudah terdaftar.'], 409);
         }
 
@@ -58,9 +42,6 @@ class WasteTypeController extends Controller
         return response()->json(['data' => $this->present($item)], 201);
     }
 
-    /**
-     * Memperbarui nama, kategori, atau harga jenis sampah tertentu (PUT /api/prices/{id}).
-     */
     public function update(Request $request, int $id): JsonResponse
     {
         $item = WasteType::where('aktif', true)->find($id);
@@ -68,18 +49,12 @@ class WasteTypeController extends Controller
             return response()->json(['error' => 'Jenis sampah tidak ditemukan.'], 404);
         }
 
-        $data = $this->validasiInput($request);
+        $data = $this->validateWasteType($request);
         if ($data instanceof JsonResponse) {
             return $data;
         }
 
-        $duplikat = WasteType::query()
-            ->where('kategori', $data['category'])
-            ->where('nama_sampah', $data['name'])
-            ->whereKeyNot($item->id_sampah)
-            ->exists();
-
-        if ($duplikat) {
+        if ($this->isDuplicate($data['category'], $data['name'], $item->id_sampah)) {
             return response()->json(['error' => 'Jenis sampah tersebut sudah terdaftar.'], 409);
         }
 
@@ -92,9 +67,6 @@ class WasteTypeController extends Controller
         return response()->json(['data' => $this->present($item)]);
     }
 
-    /**
-     * Menghapus jenis sampah secara aman jika belum pernah digunakan di transaksi (DELETE /api/prices/{id}).
-     */
     public function destroy(int $id): JsonResponse
     {
         return DB::transaction(function () use ($id): JsonResponse {
@@ -103,11 +75,10 @@ class WasteTypeController extends Controller
                 return response()->json(['error' => 'Jenis sampah tidak ditemukan.'], 404);
             }
 
-            // Jangan hapus jenis sampah yang sudah pernah masuk transaksi agar riwayat tetap utuh.
-            $jumlahDipakai = DB::table('detail_transaksi')->where('id_sampah', $id)->count();
-            if ($jumlahDipakai > 0) {
+            $usedCount = DB::table('detail_transaksi')->where('id_sampah', $id)->count();
+            if ($usedCount > 0) {
                 return response()->json([
-                    'error' => "{$item->nama_sampah} tidak dapat dihapus karena sudah dipakai {$jumlahDipakai} transaksi. Riwayat transaksi harus dipertahankan.",
+                    'error' => "{$item->nama_sampah} tidak dapat dihapus karena sudah dipakai {$usedCount} transaksi. Riwayat transaksi harus dipertahankan.",
                 ], 409);
             }
 
@@ -117,25 +88,23 @@ class WasteTypeController extends Controller
         });
     }
 
-    /**
-     * Memvalidasi payload tambah/ubah jenis sampah (nama, kategori yang diizinkan, harga > 0).
-     */
-    private function validasiInput(Request $request): array|JsonResponse
+    private function validateWasteType(Request $request): array|JsonResponse
     {
-        $validator = Validator::make($request->all(), [
+        return $this->validateOrFail($request, [
             'name' => ['required', 'string', 'max:80'],
             'category' => ['required', Rule::in(config('ecobank.kategori_sampah'))],
             'price' => ['required', 'integer', 'min:1'],
         ]);
-
-        return $validator->fails()
-            ? $this->validationError($validator)
-            : $validator->validated();
     }
 
-    /**
-     * Memformat model WasteType menjadi struktur JSON standar untuk frontend.
-     */
+    private function isDuplicate(string $category, string $name, ?int $ignoreId = null): bool
+    {
+        return WasteType::where('kategori', $category)
+            ->where('nama_sampah', $name)
+            ->when($ignoreId !== null, fn ($q) => $q->whereKeyNot($ignoreId))
+            ->exists();
+    }
+
     private function present(WasteType $item): array
     {
         return [

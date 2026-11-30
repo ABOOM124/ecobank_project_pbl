@@ -4,24 +4,17 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
-/**
- * Controller API pembaruan profil akun (digunakan oleh admin maupun anggota).
- */
 class ProfileController extends Controller
 {
-    /**
-     * Memvalidasi dan menyimpan perubahan profil serta password opsional (PUT /api/profile).
-     */
     public function update(Request $request): JsonResponse
     {
         $user = $request->user();
 
-        $validator = Validator::make($request->all(), [
+        $data = $this->validateOrFail($request, [
             'name' => ['required', 'string', 'max:100'],
-            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:255'],
             'email' => [
                 'required',
                 'email',
@@ -33,14 +26,10 @@ class ProfileController extends Controller
             'password' => ['nullable', 'string', 'min:8', 'max:72'],
             'currentPassword' => ['required_with:password', 'current_password'],
         ]);
-
-        if ($validator->fails()) {
-            return $this->validationError($validator);
+        if ($data instanceof JsonResponse) {
+            return $data;
         }
 
-        $data = $validator->validated();
-
-        // Pastikan panjang password tidak melewati batas 72 byte algoritma Bcrypt.
         if (isset($data['password']) && strlen($data['password']) > 72) {
             return response()->json([
                 'error' => 'Password maksimal 72 byte.',
@@ -48,7 +37,7 @@ class ProfileController extends Controller
             ], 422);
         }
 
-        $pembaruan = [
+        $updates = [
             'nama' => $data['name'],
             'email' => mb_strtolower($data['email'], 'UTF-8'),
             'telepon' => $data['phone'],
@@ -56,23 +45,15 @@ class ProfileController extends Controller
         ];
 
         if (array_key_exists('address', $data)) {
-            $pembaruan['alamat'] = $data['address'];
+            $updates['alamat'] = $data['address'];
         }
 
         if (filled($data['password'] ?? null)) {
-            $pembaruan['password'] = $data['password'];
+            $updates['password'] = $data['password'];
         }
 
-        $user->update($pembaruan);
+        $user->update($updates);
 
-        return response()->json(['data' => [
-            'id' => (int) $user->id_pengguna,
-            'name' => $user->nama,
-            'address' => $user->alamat,
-            'email' => $user->email,
-            'phone' => $user->telepon,
-            'district' => $user->kecamatan,
-            'role' => $user->peran,
-        ]]);
+        return response()->json(['data' => $this->formatUser($user)]);
     }
 }
