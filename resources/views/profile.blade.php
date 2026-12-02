@@ -8,6 +8,7 @@
 @php
     $pengguna = auth()->user();
     $adalahAdmin = $pengguna->isAdmin();
+    $formatBerat = static fn (float $berat): string => rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0';
 @endphp
 
 @section('content')
@@ -21,7 +22,16 @@
             ← Kembali ke beranda
         </a>
     </div>
-    <p class="user-status profile-feedback" data-profile-status role="status" aria-live="polite" hidden></p>
+
+    @if (session('success'))
+        <p class="user-status profile-feedback is-success" data-profile-status role="status" aria-live="polite">
+            {{ session('success') }}
+        </p>
+    @elseif ($errors->any())
+        <p class="user-status profile-feedback" data-profile-status role="status" aria-live="polite">
+            {{ $errors->first() }}
+        </p>
+    @endif
 
     <div class="profile-dashboard-layout">
         <aside class="profile-side-card">
@@ -36,9 +46,18 @@
 
             @if ($adalahAdmin)
                 <dl class="profile-side-stats">
-                    <div><dt>Total transaksi</dt><dd data-admin-total-transactions>—</dd></div>
-                    <div><dt>Menunggu</dt><dd data-admin-pending>—</dd></div>
-                    <div><dt>Berat disetujui</dt><dd><span data-admin-weight>—</span> kg</dd></div>
+                    <div>
+                        <dt>Total transaksi</dt>
+                        <dd data-admin-total-transactions>{{ number_format($adminStats['totalTransactions'], 0, ',', '.') }}</dd>
+                    </div>
+                    <div>
+                        <dt>Menunggu</dt>
+                        <dd data-admin-pending>{{ number_format($adminStats['pendingTransactions'], 0, ',', '.') }}</dd>
+                    </div>
+                    <div>
+                        <dt>Berat disetujui</dt>
+                        <dd><span data-admin-weight>{{ $formatBerat($adminStats['totalWeight']) }}</span> kg</dd>
+                    </div>
                 </dl>
                 <button class="button button-primary profile-edit-button" type="button" data-profile-edit-open>Edit profil</button>
                 <nav class="profile-side-links" aria-label="Pintasan pengurus">
@@ -47,14 +66,22 @@
                 </nav>
             @else
                 <dl class="profile-side-stats">
-                    <div><dt>Saldo</dt><dd data-user-profile-balance>—</dd></div>
-                    <div><dt>Total setoran</dt><dd><span data-user-profile-weight>—</span> kg</dd></div>
-                    <div><dt>Peringkat bulan ini</dt><dd data-user-profile-rank>—</dd></div>
+                    <div>
+                        <dt>Saldo</dt>
+                        <dd data-user-profile-balance>Rp {{ number_format($userStats['balance'], 0, ',', '.') }}</dd>
+                    </div>
+                    <div>
+                        <dt>Total setoran</dt>
+                        <dd><span data-user-profile-weight>{{ $formatBerat($userStats['approvedWeight']) }}</span> kg</dd>
+                    </div>
+                    <div>
+                        <dt>Peringkat bulan ini</dt>
+                        <dd data-user-profile-rank>{{ $userStats['rank'] ? '#' . $userStats['rank'] : '—' }}</dd>
+                    </div>
                 </dl>
                 <button class="button button-primary profile-edit-button" type="button" data-profile-edit-open>Edit profil</button>
                 <div class="profile-side-logout" data-profile-control>
-                    <button type="button" data-profile-logout data-logout-target="{{ route('login') }}">Keluar</button>
-                    <p data-profile-feedback role="status" hidden></p>
+                    <button type="button" data-profile-logout>Keluar</button>
                 </div>
             @endif
         </aside>
@@ -90,7 +117,7 @@
                         <a class="profile-row" href="{{ route('admin.transactions') }}">
                             <span class="profile-row-icon">▣</span>
                             <span class="profile-row-copy"><strong>Setoran menunggu</strong><small>Transaksi yang perlu diperiksa</small></span>
-                            <span class="profile-row-badge" data-admin-pending>—</span>
+                            <span class="profile-row-badge" data-admin-pending>{{ number_format($adminStats['pendingTransactions'], 0, ',', '.') }}</span>
                             <span class="profile-row-arrow">›</span>
                         </a>
                         <a class="profile-row" href="{{ route('admin.members') }}">
@@ -110,7 +137,10 @@
                     <div class="profile-row-list">
                         <a class="profile-row" href="{{ route('admin.transactions') }}">
                             <span class="profile-row-icon">◷</span>
-                            <span class="profile-row-copy"><strong>Verifikasi transaksi</strong><small>Nilai disetujui <span data-admin-value>—</span></small></span>
+                            <span class="profile-row-copy">
+                                <strong>Verifikasi transaksi</strong>
+                                <small>Nilai disetujui <span data-admin-value>Rp {{ number_format($adminStats['totalValue'], 0, ',', '.') }}</span></small>
+                            </span>
                             <span class="profile-row-arrow">›</span>
                         </a>
                         <div class="profile-row profile-row-static">
@@ -144,7 +174,7 @@
                             <span class="profile-row-icon">◉</span>
                             <span class="profile-row-copy">
                                 <strong>Saldo dan setoran</strong>
-                                <small>Saldo tersedia <span data-user-profile-inline-balance>—</span></small>
+                                <small>Saldo tersedia <span data-user-profile-inline-balance>Rp {{ number_format($userStats['balance'], 0, ',', '.') }}</span></small>
                             </span>
                             <span class="profile-row-arrow">›</span>
                         </a>
@@ -166,13 +196,13 @@
                         <a class="profile-row" href="{{ route('user.history') }}">
                             <span class="profile-row-icon">▤</span>
                             <span class="profile-row-copy"><strong>Riwayat transaksi</strong><small>Setoran sampah dan saldo masuk</small></span>
-                            <span class="profile-row-badge" data-user-profile-pending>—</span>
+                            <span class="profile-row-badge" data-user-profile-pending>{{ number_format($userStats['pendingCount'], 0, ',', '.') }} menunggu</span>
                             <span class="profile-row-arrow">›</span>
                         </a>
                         <a class="profile-row" href="{{ route('user.history') }}">
                             <span class="profile-row-icon">↓</span>
                             <span class="profile-row-copy"><strong>Saldo terkumpul</strong><small>Lihat setoran yang sudah disetujui</small></span>
-                            <strong class="profile-row-value" data-user-profile-inline-balance>—</strong>
+                            <strong class="profile-row-value" data-user-profile-inline-balance>Rp {{ number_format($userStats['balance'], 0, ',', '.') }}</strong>
                             <span class="profile-row-arrow">›</span>
                         </a>
                     </div>
@@ -222,41 +252,71 @@
 @endsection
 
 @push('modals')
-    <dialog class="edit-dialog profile-edit-dialog" data-profile-edit-dialog aria-labelledby="profile-edit-title">
+    <dialog class="edit-dialog profile-edit-dialog" data-profile-edit-dialog
+        data-open-on-load="{{ $errors->any() ? 'true' : 'false' }}" aria-labelledby="profile-edit-title">
         <form class="dialog-close-form" method="dialog">
             <button class="dialog-close" aria-label="Tutup">×</button>
         </form>
         <h2 id="profile-edit-title">Edit profil</h2>
-        <form class="profile-form" data-profile-form>
+        <form class="profile-form" method="POST" action="{{ route('profile.update') }}" data-profile-form>
+            @csrf
+            @method('PUT')
             <fieldset>
                 <legend>{{ $adalahAdmin ? 'Informasi akun pengurus' : 'Informasi pribadi' }}</legend>
                 <label for="profile-name">Nama lengkap
-                    <input id="profile-name" name="name" type="text" maxlength="100" value="{{ $pengguna->nama }}" autocomplete="name" required />
+                    <input id="profile-name" name="name" type="text" maxlength="100"
+                        value="{{ old('name', $pengguna->nama) }}" autocomplete="name" required />
+                    @error('name')
+                        <small class="field-error-inline">{{ $message }}</small>
+                    @enderror
                 </label>
                 <label for="profile-email">Email
-                    <input id="profile-email" name="email" type="email" maxlength="254" value="{{ $pengguna->email }}" autocomplete="email" required />
+                    <input id="profile-email" name="email" type="email" maxlength="254"
+                        value="{{ old('email', $pengguna->email) }}" autocomplete="email" required />
+                    @error('email')
+                        <small class="field-error-inline">{{ $message }}</small>
+                    @enderror
                 </label>
                 <label for="profile-phone">Nomor telepon
-                    <input id="profile-phone" name="phone" type="tel" minlength="8" maxlength="20" value="{{ $pengguna->telepon }}" pattern="[0-9+() -]{8,20}" autocomplete="tel" required />
+                    <input id="profile-phone" name="phone" type="tel" minlength="8" maxlength="20"
+                        value="{{ old('phone', $pengguna->telepon) }}" pattern="[0-9+() -]{8,20}" autocomplete="tel" required />
+                    @error('phone')
+                        <small class="field-error-inline">{{ $message }}</small>
+                    @enderror
                 </label>
                 <label for="profile-district">Kecamatan
                     <select id="profile-district" name="district" required>
                         @foreach (config('ecobank.kecamatan') as $kecamatan)
-                            <option value="{{ $kecamatan }}" @selected($pengguna->kecamatan === $kecamatan)>{{ $kecamatan }}</option>
+                            <option value="{{ $kecamatan }}" @selected(old('district', $pengguna->kecamatan) === $kecamatan)>
+                                {{ $kecamatan }}
+                            </option>
                         @endforeach
                     </select>
+                    @error('district')
+                        <small class="field-error-inline">{{ $message }}</small>
+                    @enderror
                 </label>
             </fieldset>
             <fieldset>
                 <legend>Ubah password <small>Opsional, password saat ini wajib diisi.</small></legend>
                 <label for="profile-current-password">Password saat ini
                     <input id="profile-current-password" name="currentPassword" type="password" autocomplete="current-password" />
+                    @error('currentPassword')
+                        <small class="field-error-inline">{{ $message }}</small>
+                    @enderror
                 </label>
                 <label for="profile-password">Password baru
                     <input id="profile-password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" />
+                    @error('password')
+                        <small class="field-error-inline">{{ $message }}</small>
+                    @enderror
                 </label>
             </fieldset>
-            <p class="profile-dialog-feedback" data-profile-dialog-feedback role="status" aria-live="polite"></p>
+            @if ($errors->any())
+                <p class="profile-dialog-feedback" data-profile-dialog-feedback role="status" aria-live="polite">
+                    {{ $errors->first() }}
+                </p>
+            @endif
             <button class="button button-primary" type="submit">Simpan perubahan <span aria-hidden="true">→</span></button>
         </form>
     </dialog>

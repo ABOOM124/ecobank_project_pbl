@@ -3,77 +3,70 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use Illuminate\Http\JsonResponse;
+use Closure;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class AuthController extends Controller
 {
-    public function me(Request $request): JsonResponse
+    public function showLogin(Request $request): View|RedirectResponse
     {
-        $user = $request->user();
+        if ($user = $request->user()) {
+            return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'user.home');
+        }
 
-        return $user
-            ? response()->json(['data' => $this->formatUser($user)])
-            : response()->json(['error' => 'Silakan masuk ke akun EcoBank terlebih dahulu.'], 401);
+        return view('login');
     }
 
-    public function handle(Request $request): JsonResponse
+    public function login(Request $request): RedirectResponse
     {
-        return match ($request->input('action')) {
-            'login' => $this->login($request),
-            'register' => $this->register($request),
-            'logout' => $this->logout($request),
-            default => response()->json(['error' => 'Aksi autentikasi tidak valid.'], 422),
-        };
-    }
-
-    private function login(Request $request): JsonResponse
-    {
-        $data = $this->validateOrFail($request, [
+        $data = $request->validate([
             'email' => ['required', 'email', 'max:254'],
             'password' => ['required', 'string'],
-            'remember' => ['boolean'],
+            'remember' => ['nullable', 'boolean'],
         ]);
-        if ($data instanceof JsonResponse) {
-            return $data;
-        }
 
         $email = mb_strtolower($data['email'], 'UTF-8');
         $user = User::where('email', $email)->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
-            return response()->json(['error' => 'Email atau password tidak sesuai.'], 401);
+            return back()
+                ->withErrors(['email' => 'Email atau password tidak sesuai.'])
+                ->withInput($request->only('email', 'remember'))
+                ->with('auth_mode', 'login');
         }
 
-        Auth::login($user, (bool) ($data['remember'] ?? false));
+        Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
-        return response()->json(['data' => $this->formatUser($user)]);
+        return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'user.home');
     }
 
-    private function register(Request $request): JsonResponse
+    public function register(Request $request): RedirectResponse
     {
-        $data = $this->validateOrFail($request, [
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'address' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:254', 'unique:pengguna,email'],
             'phone' => ['required', 'string', 'min:8', 'max:20', 'regex:/^[0-9+() -]{8,20}$/'],
             'district' => ['required', Rule::in(config('ecobank.kecamatan'))],
-            'password' => ['required', 'string', 'min:8', 'max:72'],
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'max:72',
+                'confirmed',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (is_string($value) && strlen($value) > 72) {
+                        $fail('Password maksimal 72 byte.');
+                    }
+                },
+            ],
         ]);
-        if ($data instanceof JsonResponse) {
-            return $data;
-        }
-
-        if (strlen($data['password']) > 72) {
-            return response()->json([
-                'error' => 'Password maksimal 72 byte.',
-                'errors' => ['password' => ['Password maksimal 72 byte.']],
-            ], 422);
-        }
 
         $user = User::create([
             'nama' => $data['name'],
@@ -88,15 +81,15 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return response()->json(['data' => $this->formatUser($user)], 201);
+        return redirect()->route('user.home');
     }
 
-    private function logout(Request $request): JsonResponse
+    public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return response()->json(['data' => ['loggedOut' => true]]);
+        return redirect()->route('login')->with('success', 'Anda telah keluar dari akun EcoBank.');
     }
 }

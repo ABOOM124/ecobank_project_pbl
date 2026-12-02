@@ -20,7 +20,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Batasi percobaan login/registrasi agar endpoint /api/auth aman dari brute-force.
+        // Batasi percobaan login/registrasi agar rute autentikasi aman dari brute-force.
         RateLimiter::for('auth', function (Request $request): array {
             $email = Str::lower(trim((string) $request->input('email')));
             $identitas = hash('sha256', $request->ip().'|'.$email);

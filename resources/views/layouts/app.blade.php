@@ -5,7 +5,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
-    <meta name="base-url" content="{{ url('/') }}" />
     <meta name="theme-color" content="#f3f5f2" />
     <meta name="description" content="@yield('description', 'Platform pengelolaan bank sampah EcoBank.')" />
     <title>@yield('title', 'EcoBank')</title>
@@ -55,8 +54,7 @@
                     <a href="{{ route('admin.members') }}">Anggota</a>
                     <a href="{{ route('admin.withdrawals') }}">Penarikan</a>
                 @endif
-                <button type="button" data-profile-logout data-logout-target="{{ route('login') }}">Keluar</button>
-                <p data-profile-feedback role="status" hidden></p>
+                <button type="button" data-profile-logout>Keluar</button>
             </div>
         </div>
     </header>
@@ -66,6 +64,19 @@
     </main>
 
     @stack('modals')
+
+    <dialog class="confirm-dialog logout-confirm-dialog" data-logout-dialog aria-labelledby="logout-confirm-title">
+        <span class="confirm-icon danger" aria-hidden="true">!</span>
+        <h2 id="logout-confirm-title">Yakin ingin keluar?</h2>
+        <p>Anda perlu masuk kembali untuk mengakses akun EcoBank.</p>
+        <div class="dialog-actions">
+            <button class="button button-secondary" type="button" data-logout-cancel>Batal</button>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button class="button button-cancel" type="submit">Ya, keluar</button>
+            </form>
+        </div>
+    </dialog>
 
     <footer class="app-footer">
         <a class="brand" href="{{ $berandaUrl }}">EcoBank<span>.</span></a>

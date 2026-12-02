@@ -7,64 +7,95 @@ use App\Models\TransactionDetail;
 use App\Models\User;
 use App\Models\WasteType;
 use App\Services\AvailableBalanceService;
-use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class TransactionController extends Controller
 {
-    public function index(Request $request, AvailableBalanceService $balanceService): JsonResponse
+    public function deposit(Request $request): View
     {
         $user = $request->user();
-        $isAdmin = $user->isAdmin();
 
-        $query = Transaction::with(['details.wasteType', 'user'])
+        $wasteTypes = WasteType::where('aktif', true)
+            ->orderBy('kategori')
+            ->orderBy('nama_sampah')
+            ->get();
+
+        $pendingDeposits = Transaction::with(['details.wasteType', 'user'])
+            ->where('id_pengguna', $user->id_pengguna)
+            ->where('status', 'pending')
+            ->where(function ($query): void {
+                $query->where('tahap_proses', 'requested')
+                    ->orWhere(function ($subQuery): void {
+                        $subQuery->where('metode_pengiriman', 'self_delivery')
+                            ->where('tahap_proses', 'weighing');
+                    });
+            })
             ->orderByDesc('tanggal')
-            ->orderByDesc('id_transaksi');
+            ->orderByDesc('id_transaksi')
+            ->limit(200)
+            ->get()
+            ->map(fn (Transaction $transaction): array => self::present($transaction));
 
-        if (! $isAdmin) {
-            $query->where('id_pengguna', $user->id_pengguna);
-        }
-
-        $transactions = $query->limit(200)->get()
-            ->map(fn (Transaction $transaction): array => $this->present($transaction));
-
-        $approvedQuery = DB::table('transaksi')
-            ->join('detail_transaksi', 'detail_transaksi.id_transaksi', '=', 'transaksi.id_transaksi')
-            ->where('transaksi.status', 'approved');
-        $pendingQuery = DB::table('transaksi')
-            ->whereIn('status', ['pending', 'pickup_confirmed', 'weighing']);
-
-        if (! $isAdmin) {
-            $approvedQuery->where('transaksi.id_pengguna', $user->id_pengguna);
-            $pendingQuery->where('id_pengguna', $user->id_pengguna);
-        }
-
-        $approvedValue = (int) (clone $approvedQuery)->sum('detail_transaksi.subtotal');
-
-        return response()->json([
-            'data' => $transactions,
-            'summary' => [
-                'balance' => $isAdmin ? $approvedValue : $balanceService->forUser((int) $user->id_pengguna),
-                'approvedWeight' => (float) (clone $approvedQuery)->sum('detail_transaksi.berat_kg'),
-                'pendingCount' => $pendingQuery->count(),
-            ],
-        ])->header('Cache-Control', 'private, no-store');
+        return view('user.deposit', [
+            'wasteTypes' => $wasteTypes,
+            'wasteTypesByCategory' => $wasteTypes->groupBy('kategori'),
+            'pendingDeposits' => $pendingDeposits,
+        ]);
     }
 
-    public function dashboard(Request $request): JsonResponse
+    public function history(Request $request, AvailableBalanceService $balanceService): View
     {
-        $validator = Validator::make($request->query(), [
-            'period' => ['in:7d,30d,12m'],
-        ]);
-        if ($validator->fails()) {
-            return $this->validationError($validator);
-        }
+        $user = $request->user();
 
-        $period = $request->query('period', '7d');
+        $wasteTypes = WasteType::where('aktif', true)
+            ->orderBy('kategori')
+            ->orderBy('nama_sampah')
+            ->get();
+
+        $transactions = Transaction::with(['details.wasteType', 'user'])
+            ->where('id_pengguna', $user->id_pengguna)
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id_transaksi')
+            ->limit(200)
+            ->get()
+            ->map(fn (Transaction $transaction): array => self::present($transaction));
+
+        $approvedWeight = (float) DB::table('transaksi')
+            ->join('detail_transaksi', 'detail_transaksi.id_transaksi', '=', 'transaksi.id_transaksi')
+            ->where('transaksi.status', 'approved')
+            ->where('transaksi.id_pengguna', $user->id_pengguna)
+            ->sum('detail_transaksi.berat_kg');
+
+        $pendingCount = DB::table('transaksi')
+            ->where('id_pengguna', $user->id_pengguna)
+            ->whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])
+            ->count();
+
+        return view('user.history', [
+            'transactions' => $transactions,
+            'wasteTypes' => $wasteTypes,
+            'summary' => [
+                'balance' => $balanceService->forUser((int) $user->id_pengguna),
+                'approvedWeight' => $approvedWeight,
+                'pendingCount' => $pendingCount,
+            ],
+        ]);
+    }
+
+    public function dashboard(Request $request): View
+    {
+        $validated = Validator::make(
+            ['period' => $request->query('period', '7d')],
+            ['period' => ['required', 'in:7d,30d,12m']],
+        )->validate();
+
+        $period = $validated['period'];
         $today = now();
         $monthStart = $today->copy()->startOfMonth();
         $nextMonth = $monthStart->copy()->addMonth();
@@ -89,7 +120,17 @@ class TransactionController extends Controller
             ->groupBy('day')
             ->pluck('weight', 'day');
 
-        return response()->json(['data' => [
+        $chartWeights = $this->buildChartData($period, $chartStart, $weightsByDate);
+        $maxChartWeight = max(array_column($chartWeights, 'weight') ?: [0]);
+
+        $recentTransactions = Transaction::with(['details.wasteType', 'user'])
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id_transaksi')
+            ->limit(3)
+            ->get()
+            ->map(fn (Transaction $transaction): array => self::present($transaction));
+
+        return view('admin.dashboard', [
             'totalTransactions' => Transaction::count(),
             'totalMembers' => User::where('peran', 'pengguna')->count(),
             'pendingTransactions' => Transaction::whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])->count(),
@@ -103,23 +144,24 @@ class TransactionController extends Controller
                 ->where('tanggal', '>=', $monthStart)
                 ->where('tanggal', '<', $nextMonth)
                 ->count(),
-            'chartWeights' => $this->buildChartData($period, $chartStart, $weightsByDate),
+            'chartWeights' => $chartWeights,
             'chartPeriod' => $period,
-        ]])->header('Cache-Control', 'private, no-store');
+            'maxChartWeight' => (float) $maxChartWeight,
+            'recentTransactions' => $recentTransactions,
+        ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request): RedirectResponse
     {
-        $data = $this->validateOrFail($request, [
+        $data = $request->validate([
             'wasteTypeIds' => ['required_without:wasteTypeId', 'array', 'min:1'],
             'wasteTypeIds.*' => ['required', 'integer', 'min:1', 'distinct'],
             'wasteTypeId' => ['required_without:wasteTypeIds', 'integer', 'min:1'],
             'deliveryMethod' => ['required', 'in:pickup,self_delivery'],
             'pickupAddress' => ['required_if:deliveryMethod,pickup', 'nullable', 'string', 'max:255'],
+        ], [
+            'wasteTypeIds.required_without' => 'Pilih setidaknya satu jenis sampah.',
         ]);
-        if ($data instanceof JsonResponse) {
-            return $data;
-        }
 
         $wasteTypeIds = $data['wasteTypeIds'] ?? [$data['wasteTypeId']];
         $wasteTypes = WasteType::where('aktif', true)
@@ -128,7 +170,9 @@ class TransactionController extends Controller
             ->keyBy('id_sampah');
 
         if ($wasteTypes->count() !== count($wasteTypeIds)) {
-            return response()->json(['error' => 'Jenis sampah tidak ditemukan atau sudah tidak aktif.'], 422);
+            return back()
+                ->withErrors(['wasteTypeIds' => 'Jenis sampah tidak ditemukan atau sudah tidak aktif.'])
+                ->withInput();
         }
 
         $user = $request->user();
@@ -156,104 +200,168 @@ class TransactionController extends Controller
                 ]);
             }
 
-            return $transaction->load(['details.wasteType', 'user']);
+            return $transaction->load(['details.wasteType']);
         });
 
-        return response()->json(['data' => $this->present($transaction)], 201);
+        $detailNames = $transaction->details
+            ->map(fn (TransactionDetail $detail): string => $detail->wasteType?->nama_sampah ?? 'Sampah')
+            ->implode(', ');
+
+        $message = $transaction->metode_pengiriman === 'pickup'
+            ? "Permintaan {$detailNames} tersimpan. Tunggu konfirmasi penjemputan dari pengurus."
+            : "Permintaan {$detailNames} tersimpan. Bawa sampah ke bank untuk penimbangan.";
+
+        return redirect()->route('user.deposit')->with('success', $message);
     }
 
-    public function update(Request $request, int $id, AvailableBalanceService $balanceService): JsonResponse
+    public function update(Request $request, int $id): RedirectResponse
     {
-        $user = $request->user();
-        $isUser = $user->peran === 'pengguna';
-
-        $rules = $isUser
-            ? [
-                'action' => ['required', 'in:edit,cancel'],
-                'wasteTypeId' => ['required_if:action,edit', 'integer', 'min:1'],
-                'deliveryMethod' => ['required_if:action,edit', 'in:pickup,self_delivery'],
-                'pickupAddress' => ['required_if:deliveryMethod,pickup', 'nullable', 'string', 'max:255'],
-            ]
-            : [
-                'action' => ['required', 'in:confirm_pickup,start_weighing,finalize_weighing,cancel'],
-                'actualWeight' => ['nullable', 'numeric', 'gt:0', 'max:10000', 'regex:/^\d+(\.\d{1,2})?$/'],
-                'actualWeights' => ['nullable', 'array'],
-                'actualWeights.*' => ['numeric', 'gt:0', 'max:10000', 'regex:/^\d+(\.\d{1,2})?$/'],
-            ];
-
-        $data = $this->validateOrFail($request, $rules);
-        if ($data instanceof JsonResponse) {
-            return $data;
+        if ($request->input('action') === 'cancel') {
+            return $this->cancel($request, $id);
         }
 
-        return DB::transaction(function () use ($id, $data, $user, $isUser, $balanceService): JsonResponse {
+        $data = $request->validate([
+            'action' => ['nullable', 'in:edit,cancel'],
+            'wasteTypeId' => ['required', 'integer', 'min:1'],
+            'deliveryMethod' => ['required', 'in:pickup,self_delivery'],
+            'pickupAddress' => ['required_if:deliveryMethod,pickup', 'nullable', 'string', 'max:255'],
+        ]);
+
+        $user = $request->user();
+
+        $error = DB::transaction(function () use ($id, $data, $user): ?array {
             $transaction = Transaction::with(['details.wasteType', 'user'])
                 ->lockForUpdate()
                 ->find($id);
 
-            if (! $transaction || ($isUser && $transaction->id_pengguna !== $user->id_pengguna)) {
-                return response()->json(['error' => 'Transaksi tidak ditemukan.'], 404);
+            if (! $transaction || $transaction->id_pengguna !== $user->id_pengguna) {
+                abort(404);
             }
 
-            $action = $data['action'];
-
-            if ($isUser && $action === 'edit') {
-                return $this->editByUser($transaction, $data);
+            if ($transaction->status !== 'pending' || $transaction->tahap_proses !== 'requested') {
+                return ['transaction' => 'Setoran hanya dapat diedit sebelum diproses pengurus.'];
             }
 
-            if ($isUser && ! $this->canUserCancel($transaction, $action)) {
-                return response()->json([
-                    'error' => 'Setoran hanya dapat dibatalkan sebelum disetujui. Permintaan jemput tidak dapat dibatalkan setelah dikonfirmasi.',
-                ], 409);
+            $wasteType = WasteType::where('aktif', true)->find($data['wasteTypeId']);
+            if (! $wasteType) {
+                return ['wasteTypeId' => 'Jenis sampah tidak ditemukan atau sudah tidak aktif.'];
+            }
+
+            $transaction->update([
+                'metode_pengiriman' => $data['deliveryMethod'],
+                'alamat_jemput' => $data['deliveryMethod'] === 'pickup' ? $data['pickupAddress'] : null,
+            ]);
+
+            $transaction->details->first()?->update([
+                'id_sampah' => $wasteType->id_sampah,
+                'berat_kg' => 0,
+                'harga_saat_transaksi' => $wasteType->harga_per_kg,
+                'subtotal' => 0,
+            ]);
+
+            return null;
+        });
+
+        if ($error !== null) {
+            return redirect()->back(fallback: route('user.history'))
+                ->withErrors($error)
+                ->withInput();
+        }
+
+        return redirect()->back(fallback: route('user.history'))
+            ->with('success', 'Perubahan setoran berhasil disimpan.');
+    }
+
+    public function cancel(Request $request, int $id): RedirectResponse
+    {
+        $user = $request->user();
+
+        $error = DB::transaction(function () use ($id, $user): ?string {
+            $transaction = Transaction::lockForUpdate()->find($id);
+
+            if (! $transaction || $transaction->id_pengguna !== $user->id_pengguna) {
+                abort(404);
+            }
+
+            if (! $this->canUserCancel($transaction)) {
+                return 'Setoran hanya dapat dibatalkan sebelum disetujui. Permintaan jemput tidak dapat dibatalkan setelah dikonfirmasi.';
+            }
+
+            $transaction->update([
+                'tahap_proses' => 'cancelled',
+                'status' => 'cancelled',
+            ]);
+
+            return null;
+        });
+
+        if ($error !== null) {
+            return redirect()->back(fallback: route('user.history'))
+                ->withErrors(['transaction' => $error]);
+        }
+
+        return redirect()->back(fallback: route('user.history'))
+            ->with('success', 'Setoran berhasil dibatalkan.');
+    }
+
+    public function adminUpdate(Request $request, int $id, AvailableBalanceService $balanceService): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:confirm_pickup,start_weighing,finalize_weighing,cancel'],
+            'actualWeight' => ['nullable', 'numeric', 'gt:0', 'max:10000', 'regex:/^\d+(\.\d{1,2})?$/'],
+            'actualWeights' => ['nullable', 'array'],
+            'actualWeights.*' => ['numeric', 'gt:0', 'max:10000', 'regex:/^\d+(\.\d{1,2})?$/'],
+        ]);
+
+        $user = $request->user();
+        $action = $data['action'];
+
+        $error = DB::transaction(function () use ($id, $data, $action, $user, $balanceService): ?array {
+            $transaction = Transaction::with(['details.wasteType', 'user'])
+                ->lockForUpdate()
+                ->find($id);
+
+            if (! $transaction) {
+                abort(404);
             }
 
             $nextStage = $this->nextStageFor($transaction, $action);
             if ($nextStage === null) {
-                return response()->json(['error' => 'Aksi tidak sesuai dengan tahap setoran saat ini.'], 409);
+                return ['transaction' => 'Aksi tidak sesuai dengan tahap setoran saat ini.'];
             }
 
             if ($action === 'finalize_weighing') {
                 return $this->finalizeWeighing($transaction, $data, $user->ensurePengurusId(), $balanceService);
             }
 
-            $updates = ['tahap_proses' => $nextStage];
-            if (! $isUser) {
-                $updates['id_pengurus'] = $user->ensurePengurusId();
-            }
+            $updates = [
+                'tahap_proses' => $nextStage,
+                'id_pengurus' => $user->ensurePengurusId(),
+            ];
             if ($action === 'cancel') {
                 $updates['status'] = 'cancelled';
             }
 
             $transaction->update($updates);
 
-            return response()->json(['data' => $this->present($transaction->fresh(['details.wasteType', 'user']))]);
+            return null;
         });
-    }
 
-    private function editByUser(Transaction $transaction, array $data): JsonResponse
-    {
-        if ($transaction->status !== 'pending' || $transaction->tahap_proses !== 'requested') {
-            return response()->json(['error' => 'Setoran hanya dapat diedit sebelum diproses pengurus.'], 409);
+        if ($error !== null) {
+            return redirect()->back(fallback: route('admin.transactions'))
+                ->withErrors($error)
+                ->withInput();
         }
 
-        $wasteType = WasteType::where('aktif', true)->find($data['wasteTypeId']);
-        if (! $wasteType) {
-            return response()->json(['error' => 'Jenis sampah tidak ditemukan atau sudah tidak aktif.'], 422);
-        }
+        $messages = [
+            'confirm_pickup' => 'Penjemputan dikonfirmasi. Setoran tetap berstatus pending.',
+            'start_weighing' => 'Penimbangan dimulai. Setoran tetap berstatus pending hingga berat aktual disimpan.',
+            'finalize_weighing' => 'Berat aktual tersimpan dan saldo pengguna sudah diperbarui.',
+            'cancel' => 'Setoran dibatalkan.',
+        ];
 
-        $transaction->update([
-            'metode_pengiriman' => $data['deliveryMethod'],
-            'alamat_jemput' => $data['deliveryMethod'] === 'pickup' ? $data['pickupAddress'] : null,
-        ]);
-
-        $transaction->details->first()?->update([
-            'id_sampah' => $wasteType->id_sampah,
-            'berat_kg' => 0,
-            'harga_saat_transaksi' => $wasteType->harga_per_kg,
-            'subtotal' => 0,
-        ]);
-
-        return response()->json(['data' => $this->present($transaction->fresh(['details.wasteType', 'user']))]);
+        return redirect()->back(fallback: route('admin.transactions'))
+            ->with('success', $messages[$action] ?? 'Status setoran diperbarui.');
     }
 
     private function finalizeWeighing(
@@ -261,7 +369,7 @@ class TransactionController extends Controller
         array $data,
         int $pengurusId,
         AvailableBalanceService $balanceService,
-    ): JsonResponse {
+    ): ?array {
         $weights = $data['actualWeights'] ?? [];
         if ($transaction->details->count() === 1 && isset($data['actualWeight'])) {
             $weights[$transaction->details->first()->id_detail] = $data['actualWeight'];
@@ -271,7 +379,7 @@ class TransactionController extends Controller
         $providedIds = array_map('strval', array_keys($weights));
 
         if (count($weights) !== count($requiredIds) || array_diff($requiredIds, $providedIds)) {
-            return response()->json(['error' => 'Masukkan berat aktual untuk setiap jenis sampah dalam transaksi.'], 422);
+            return ['actualWeights' => 'Masukkan berat aktual untuk setiap jenis sampah dalam transaksi.'];
         }
 
         foreach ($transaction->details as $detail) {
@@ -296,12 +404,12 @@ class TransactionController extends Controller
             $balanceService->syncStoredBalance((int) $transaction->id_pengguna);
         }
 
-        return response()->json(['data' => $this->present($transaction->fresh(['details.wasteType', 'user']))]);
+        return null;
     }
 
-    private function canUserCancel(Transaction $transaction, string $action): bool
+    private function canUserCancel(Transaction $transaction): bool
     {
-        if ($action !== 'cancel' || $transaction->status !== 'pending') {
+        if ($transaction->status !== 'pending') {
             return false;
         }
 
@@ -367,7 +475,7 @@ class TransactionController extends Controller
         return $points;
     }
 
-    private function present(Transaction $transaction): array
+    public static function present(Transaction $transaction): array
     {
         $items = $transaction->details->map(fn (TransactionDetail $detail): array => [
             'detailId' => (int) $detail->id_detail,
@@ -381,6 +489,8 @@ class TransactionController extends Controller
 
         $categories = array_values(array_unique(array_column($items, 'category')));
         $date = $transaction->tanggal ?? $transaction->dibuat_pada ?? now();
+        $stage = $transaction->tahap_proses ?? ($transaction->status === 'approved' ? 'completed' : 'requested');
+        $deliveryMethod = $transaction->metode_pengiriman ?? 'self_delivery';
 
         return [
             'id' => $transaction->kode_transaksi,
@@ -393,7 +503,7 @@ class TransactionController extends Controller
             'detail' => implode(', ', array_column($items, 'name')),
             'weight' => (float) $transaction->details->sum('berat_kg'),
             'value' => (int) $transaction->details->sum('subtotal'),
-            'deliveryMethod' => $transaction->metode_pengiriman ?? 'self_delivery',
+            'deliveryMethod' => $deliveryMethod,
             'pickupAddress' => $transaction->alamat_jemput,
             'unitPrice' => $items[0]['unitPrice'] ?? 0,
             'userPhone' => $transaction->user?->telepon,
@@ -401,9 +511,12 @@ class TransactionController extends Controller
             'date' => $date->format('d M Y'),
             'month' => $date->format('Y-m'),
             'status' => $transaction->status,
-            'stage' => $transaction->tahap_proses ?? ($transaction->status === 'approved' ? 'completed' : 'requested'),
+            'stage' => $stage,
             'avatar' => '♻',
             'items' => $items,
+            'canEdit' => count($items) === 1 && $transaction->status === 'pending' && $stage === 'requested',
+            'canCancel' => $transaction->status === 'pending'
+                && ($stage === 'requested' || ($deliveryMethod === 'self_delivery' && $stage === 'weighing')),
         ];
     }
 }

@@ -10,6 +10,19 @@
     <link rel="preconnect" href="https://images.unsplash.com" />
 @endpush
 
+@php
+    $podiumOrder = [
+        2 => 'person-second',
+        1 => 'person-first',
+        3 => 'person-third',
+    ];
+    $rankState = $currentUser['hasPending']
+        ? 'Sementara'
+        : ($currentUser['hasContribution']
+            ? ($currentUser['rank'] ? 'Anda' : 'Di luar 100 besar')
+            : 'Belum setor');
+@endphp
+
 @section('content')
     <div class="user-welcome" id="beranda">
         <div>
@@ -21,7 +34,10 @@
             <span aria-hidden="true">⌖</span> {{ auth()->user()->kecamatan ?: 'Batam' }}
         </span>
     </div>
-    <p class="user-status" data-user-status role="status" hidden></p>
+
+    @if (session('success'))
+        <p class="user-status is-success" data-user-status role="status">{{ session('success') }}</p>
+    @endif
 
     <section class="user-cover" aria-label="Ajakan menjaga lingkungan">
         <div class="user-cover-shade"></div>
@@ -54,7 +70,7 @@
             <div class="balance-heading">
                 <span>Saldo</span><span class="balance-mark" aria-hidden="true">Rp</span>
             </div>
-            <strong data-user-balance>Rp 0</strong>
+            <strong data-user-balance>Rp {{ number_format($balance, 0, ',', '.') }}</strong>
             <p>Saldo EcoPoint yang sudah kamu kumpulkan.</p>
             <div class="balance-actions">
                 <a href="{{ route('user.history') }}">Lihat riwayat <span aria-hidden="true">→</span></a>
@@ -69,13 +85,29 @@
                 <h2>Peringkat bulan ini</h2>
                 <p>Semua wilayah</p>
             </div>
-            <div class="mini-podium" data-ranking-podium role="img" aria-label="Memuat peringkat kontributor">
-                <span class="ranking-widget-empty">Memuat peringkat...</span>
+            <div class="mini-podium" data-ranking-podium role="img"
+                aria-label="{{ $topContributors->isNotEmpty() ? 'Tiga kontributor teratas bulan ini; setoran menunggu verifikasi ditampilkan sementara' : 'Belum ada setoran disetujui bulan ini' }}">
+                @if ($topContributors->isNotEmpty())
+                    @foreach ($podiumOrder as $rank => $personClass)
+                        @if (isset($topRankings[$rank]))
+                            <span class="podium-person {{ $personClass }}"
+                                title="{{ $topRankings[$rank]['has_pending'] ? 'Termasuk setoran menunggu verifikasi' : 'Setoran disetujui' }}">
+                                <i>{{ $topRankings[$rank]['initials'] }}</i>
+                                <b>{{ $topRankings[$rank]['rank'] }}</b>
+                            </span>
+                        @endif
+                    @endforeach
+                    <span class="mini-podium-base base-second"></span>
+                    <span class="mini-podium-base base-first"></span>
+                    <span class="mini-podium-base base-third"></span>
+                @else
+                    <span class="ranking-widget-empty">Belum ada setoran disetujui bulan ini.</span>
+                @endif
             </div>
             <a class="rank-self" href="{{ route('user.ranking') }}">
-                <strong data-user-rank-state>Anda</strong>
-                <span data-user-rank-position>--</span>
-                <b data-user-rank-weight>-- kg</b>
+                <strong data-user-rank-state>{{ $rankState }}</strong>
+                <span data-user-rank-position>{{ $currentUser['rank'] ? '#' . $currentUser['rank'] : '—' }}</span>
+                <b data-user-rank-weight>{{ $currentUser['weight_label'] }} kg</b>
             </a>
             <a class="mini-board-link" href="{{ route('user.ranking') }}">
                 Lihat papan peringkat <span aria-hidden="true">→</span>
@@ -88,7 +120,21 @@
                 <span>Berat sampah</span>
             </div>
             <ol data-top-contributors>
-                <li class="ranking-widget-empty">Memuat peringkat...</li>
+                @forelse ($topContributors as $entry)
+                    <li>
+                        <span>#{{ $entry['rank'] }}</span>
+                        <i class="leader-avatar">{{ $entry['initials'] }}</i>
+                        <strong>
+                            {{ $entry['name'] }}
+                            @if ($entry['has_pending'])
+                                <small class="leaderboard-pending">Ada setoran menunggu</small>
+                            @endif
+                        </strong>
+                        <b>{{ $entry['weight_label'] }} kg</b>
+                    </li>
+                @empty
+                    <li class="ranking-widget-empty">Belum ada kontributor bulan ini.</li>
+                @endforelse
             </ol>
         </article>
 
@@ -98,7 +144,14 @@
                 <p>Pantau jenis sampah yang paling banyak dikumpulkan.</p>
             </div>
             <ol data-user-waste-rankings>
-                <li class="ranking-widget-empty">Memuat data material...</li>
+                @forelse ($wasteRankings as $item)
+                    <li>
+                        <span>{{ $item['name'] }}</span>
+                        <b>{{ $item['weight_label'] }} <small>kg</small></b>
+                    </li>
+                @empty
+                    <li class="ranking-widget-empty">Belum ada material terkumpul bulan ini.</li>
+                @endforelse
             </ol>
             <a href="{{ route('user.ranking') }}">Lihat semua <span aria-hidden="true">→</span></a>
         </article>
@@ -125,7 +178,3 @@
             alt="Berbagai material yang siap untuk didaur ulang" loading="lazy" />
     </article>
 @endsection
-
-@push('scripts')
-    <script src="{{ asset('js/user-home.js') }}"></script>
-@endpush

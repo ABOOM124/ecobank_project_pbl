@@ -5,74 +5,91 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\Withdrawal;
 use App\Services\AvailableBalanceService;
-use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class WithdrawalController extends Controller
 {
-    public function index(Request $request, AvailableBalanceService $balanceService): JsonResponse
+    public function userIndex(Request $request, AvailableBalanceService $balanceService): View
     {
         $user = $request->user();
-        $isAdmin = $user->isAdmin();
+        $availableBalance = $balanceService->forUser((int) $user->id_pengguna);
+        $minimumAmount = (int) config('ecobank.minimal_penarikan');
 
-        $query = Withdrawal::query()->latest('dibuat_pada');
-        if ($isAdmin) {
-            $query->with('user');
-        } else {
-            $query->where('id_pengguna', $user->id_pengguna);
-        }
+        $withdrawals = Withdrawal::where('id_pengguna', $user->id_pengguna)
+            ->latest('dibuat_pada')
+            ->limit(200)
+            ->get()
+            ->map(fn (Withdrawal $withdrawal): array => $this->present($withdrawal, false));
 
-        $withdrawals = $query->limit(200)->get()->map(
-            fn (Withdrawal $withdrawal): array => $this->present($withdrawal, $isAdmin),
-        );
-
-        return response()->json([
-            'data' => $withdrawals,
-            'summary' => [
-                'availableBalance' => $isAdmin ? null : $balanceService->forUser((int) $user->id_pengguna),
-                'minimumAmount' => config('ecobank.minimal_penarikan'),
-            ],
-            'savedAccount' => $isAdmin ? null : [
+        return view('user.withdrawals', [
+            'withdrawals' => $withdrawals,
+            'availableBalance' => $availableBalance,
+            'minimumAmount' => $minimumAmount,
+            'savedAccount' => [
                 'bank' => $user->bank_tujuan,
                 'accountNumber' => $user->nomor_rekening,
                 'accountName' => $user->nama_rekening,
             ],
-        ])->header('Cache-Control', 'private, no-store');
+        ]);
     }
 
-    public function store(Request $request, AvailableBalanceService $balanceService): JsonResponse
+    public function adminIndex(Request $request): View
     {
-        $minimum = config('ecobank.minimal_penarikan');
+        $allowedStatuses = ['all', 'pending', 'approved', 'paid', 'rejected', 'cancelled'];
+        $statusFilter = (string) $request->query('status', 'all');
+        if (! in_array($statusFilter, $allowedStatuses, true)) {
+            $statusFilter = 'all';
+        }
 
-        $data = $this->validateOrFail($request, [
+        $totalCount = Withdrawal::count();
+
+        $query = Withdrawal::with('user')->latest('dibuat_pada');
+        if ($statusFilter !== 'all') {
+            $query->where('status', $statusFilter);
+        }
+
+        $withdrawals = $query->limit(200)
+            ->get()
+            ->map(fn (Withdrawal $withdrawal): array => $this->present($withdrawal, true));
+
+        return view('admin.withdrawals', [
+            'withdrawals' => $withdrawals,
+            'statusFilter' => $statusFilter,
+            'totalCount' => $totalCount,
+        ]);
+    }
+
+    public function store(Request $request, AvailableBalanceService $balanceService): RedirectResponse
+    {
+        $minimum = (int) config('ecobank.minimal_penarikan');
+
+        $data = $request->validate([
             'amount' => ['required', 'integer', 'min:'.$minimum],
             'payoutBank' => ['required', Rule::in(config('ecobank.metode_penarikan'))],
             'accountNumber' => ['required', 'string', 'regex:/^[0-9]{8,20}$/'],
             'accountName' => ['required', 'string', 'min:2', 'max:100'],
-            'saveAccount' => ['boolean'],
+            'saveAccount' => ['nullable', 'boolean'],
         ]);
-        if ($data instanceof JsonResponse) {
-            return $data;
-        }
 
-        $result = DB::transaction(function () use ($request, $data, $balanceService): Withdrawal|JsonResponse {
+        $saveAccount = $request->boolean('saveAccount');
+
+        $error = DB::transaction(function () use ($request, $data, $saveAccount, $balanceService): ?array {
             $user = User::lockForUpdate()->find($request->user()->id_pengguna);
             if (! $user) {
-                return response()->json(['error' => 'Akun tidak ditemukan.'], 404);
+                abort(404);
             }
 
             $availableBalance = $balanceService->forUser((int) $user->id_pengguna);
             if ($data['amount'] > $availableBalance) {
-                return response()->json([
-                    'error' => 'Nominal penarikan melebihi saldo yang tersedia.',
-                    'availableBalance' => $availableBalance,
-                ], 422);
+                return ['amount' => 'Nominal penarikan melebihi saldo yang tersedia.'];
             }
 
-            if ($data['saveAccount'] ?? false) {
+            if ($saveAccount) {
                 $user->update([
                     'bank_tujuan' => $data['payoutBank'],
                     'nomor_rekening' => $data['accountNumber'],
@@ -80,7 +97,7 @@ class WithdrawalController extends Controller
                 ]);
             }
 
-            $withdrawal = Withdrawal::create([
+            Withdrawal::create([
                 'kode_penarikan' => 'WD-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
                 'id_pengguna' => $user->id_pengguna,
                 'jumlah' => $data['amount'],
@@ -92,37 +109,31 @@ class WithdrawalController extends Controller
 
             $balanceService->syncStoredBalance((int) $user->id_pengguna);
 
-            return $withdrawal;
+            return null;
         });
 
-        if ($result instanceof JsonResponse) {
-            return $result;
+        if ($error !== null) {
+            return redirect()->route('user.withdrawals')
+                ->withErrors($error)
+                ->withInput();
         }
 
-        return response()->json([
-            'data' => $this->present($result, false),
-            'summary' => [
-                'availableBalance' => $balanceService->forUser((int) $request->user()->id_pengguna),
-                'minimumAmount' => $minimum,
-            ],
-        ], 201)->header('Cache-Control', 'private, no-store');
+        return redirect()->route('user.withdrawals')
+            ->with('success', 'Permintaan penarikan terkirim. Saldo sudah ditahan sementara menunggu pemeriksaan admin.');
     }
 
-    public function update(Request $request, int $id, AvailableBalanceService $balanceService): JsonResponse
+    public function update(Request $request, int $id, AvailableBalanceService $balanceService): RedirectResponse
     {
-        $data = $this->validateOrFail($request, [
+        $data = $request->validate([
             'action' => ['required', Rule::in(['approve', 'reject', 'mark_paid'])],
             'reason' => ['required_if:action,reject', 'nullable', 'string', 'max:255'],
             'reference' => ['nullable', 'string', 'max:100'],
         ]);
-        if ($data instanceof JsonResponse) {
-            return $data;
-        }
 
-        return DB::transaction(function () use ($id, $data, $balanceService): JsonResponse {
+        $error = DB::transaction(function () use ($id, $data, $balanceService): ?string {
             $withdrawal = Withdrawal::lockForUpdate()->find($id);
             if (! $withdrawal) {
-                return response()->json(['error' => 'Permintaan penarikan tidak ditemukan.'], 404);
+                abort(404);
             }
 
             $now = now();
@@ -139,37 +150,52 @@ class WithdrawalController extends Controller
             };
 
             if ($updates === null) {
-                return response()->json(['error' => 'Aksi tidak sesuai dengan status penarikan saat ini.'], 409);
+                return 'Aksi tidak sesuai dengan status penarikan saat ini.';
             }
 
             $withdrawal->update($updates);
             $balanceService->syncStoredBalance((int) $withdrawal->id_pengguna);
-            $withdrawal->load('user');
 
-            return response()->json(['data' => $this->present($withdrawal, true)]);
+            return null;
         });
+
+        if ($error !== null) {
+            return redirect()->back(fallback: route('admin.withdrawals'))
+                ->withErrors(['withdrawal' => $error]);
+        }
+
+        return redirect()->back(fallback: route('admin.withdrawals'))
+            ->with('success', 'Status penarikan berhasil diperbarui.');
     }
 
-    public function cancel(Request $request, int $id, AvailableBalanceService $balanceService): JsonResponse
+    public function cancel(Request $request, int $id, AvailableBalanceService $balanceService): RedirectResponse
     {
-        return DB::transaction(function () use ($request, $id, $balanceService): JsonResponse {
+        $error = DB::transaction(function () use ($request, $id, $balanceService): ?string {
             $withdrawal = Withdrawal::where('id_pengguna', $request->user()->id_pengguna)
                 ->lockForUpdate()
                 ->find($id);
 
             if (! $withdrawal) {
-                return response()->json(['error' => 'Permintaan penarikan tidak ditemukan.'], 404);
+                abort(404);
             }
 
             if ($withdrawal->status !== 'pending') {
-                return response()->json(['error' => 'Penarikan hanya dapat dibatalkan sebelum diperiksa admin.'], 409);
+                return 'Penarikan hanya dapat dibatalkan sebelum diperiksa admin.';
             }
 
             $withdrawal->update(['status' => 'cancelled']);
             $balanceService->syncStoredBalance((int) $withdrawal->id_pengguna);
 
-            return response()->json(['data' => $this->present($withdrawal, false)]);
+            return null;
         });
+
+        if ($error !== null) {
+            return redirect()->route('user.withdrawals')
+                ->withErrors(['withdrawal' => $error]);
+        }
+
+        return redirect()->route('user.withdrawals')
+            ->with('success', 'Permintaan dibatalkan. Saldo kembali tersedia.');
     }
 
     private function present(Withdrawal $withdrawal, bool $showFullAccount): array
@@ -187,9 +213,7 @@ class WithdrawalController extends Controller
             'status' => $withdrawal->status,
             'rejectionReason' => $withdrawal->alasan_penolakan,
             'transferReference' => $withdrawal->referensi_transfer,
-            'createdAt' => $withdrawal->dibuat_pada?->toIso8601String(),
-            'reviewedAt' => $withdrawal->ditinjau_pada?->toIso8601String(),
-            'paidAt' => $withdrawal->dibayar_pada?->toIso8601String(),
+            'createdAtLabel' => $withdrawal->dibuat_pada?->format('d M Y, H:i') ?? '—',
         ];
     }
 

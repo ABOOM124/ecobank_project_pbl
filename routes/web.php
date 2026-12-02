@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Definisi seluruh rute web (halaman Blade) dan endpoint API JSON EcoBank.
+ * Definisi seluruh rute web (100% Server-Side Rendering Blade) aplikasi EcoBank.
  * Menggunakan middleware `auth` untuk proteksi login dan `role:<peran>` untuk pembatasan akses admin/pengguna.
  */
 
@@ -11,85 +11,75 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RankingController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\UserHomeController;
 use App\Http\Controllers\WasteTypeController;
 use App\Http\Controllers\WithdrawalController;
 use Illuminate\Support\Facades\Route;
 
-// Halaman publik
+// Halaman publik & autentikasi
 Route::view('/', 'home')->name('home');
-Route::view('/masuk', 'login')->name('login');
+Route::get('/masuk', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/masuk', [AuthController::class, 'login'])->middleware('throttle:auth')->name('login.submit');
+Route::post('/daftar', [AuthController::class, 'register'])->middleware('throttle:auth')->name('register.submit');
+Route::post('/keluar', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-// Halaman khusus admin / pengurus bank sampah
+// Halaman & aksi khusus admin / pengurus bank sampah
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function (): void {
-    Route::view('/dashboard', 'admin.dashboard')->name('admin.dashboard');
+    Route::get('/dashboard', [TransactionController::class, 'dashboard'])->name('admin.dashboard');
+
     Route::get('/transaksi', [ReportController::class, 'transactions'])->name('admin.transactions');
+    Route::put('/transaksi/{id}', [TransactionController::class, 'adminUpdate'])
+        ->whereNumber('id')
+        ->name('admin.transactions.update');
+
     Route::get('/riwayat', [ReportController::class, 'history'])->name('admin.history');
     Route::get('/peringkat', RankingController::class)->name('admin.ranking');
-    Route::view('/layanan', 'admin.prices')->name('admin.prices');
+
+    Route::get('/layanan', [WasteTypeController::class, 'index'])->name('admin.prices');
+    Route::post('/layanan', [WasteTypeController::class, 'store'])->name('admin.prices.store');
+    Route::put('/layanan/{id}', [WasteTypeController::class, 'update'])
+        ->whereNumber('id')
+        ->name('admin.prices.update');
+    Route::delete('/layanan/{id}', [WasteTypeController::class, 'destroy'])
+        ->whereNumber('id')
+        ->name('admin.prices.destroy');
+
     Route::get('/anggota', [MemberController::class, 'index'])->name('admin.members');
     Route::get('/laporan', [ReportController::class, 'index'])->name('admin.reports');
     Route::get('/laporan.csv', [ReportController::class, 'export'])->name('admin.reports.export');
-    Route::view('/penarikan', 'admin.withdrawals')->name('admin.withdrawals');
-});
 
-// Halaman khusus anggota (pengguna)
-Route::middleware(['auth', 'role:pengguna'])->group(function (): void {
-    Route::view('/beranda', 'user.home')->name('user.home');
-    Route::view('/setor-sampah', 'user.deposit')->name('user.deposit');
-    Route::view('/riwayat', 'user.history')->name('user.history');
-    Route::get('/peringkat', [RankingController::class, 'user'])->name('user.ranking');
-    Route::view('/penarikan-saldo', 'user.withdrawals')->name('user.withdrawals');
-});
-
-// Halaman dan API yang dipakai bersama oleh admin dan anggota
-Route::middleware('auth')->group(function (): void {
-    Route::view('/profil', 'profile')->name('profile');
-    Route::put('/api/profile', [ProfileController::class, 'update'])->name('api.profile.update');
-});
-
-// Endpoint API Autentikasi
-Route::get('/api/auth/me', [AuthController::class, 'me'])->name('api.auth.me');
-Route::post('/api/auth', [AuthController::class, 'handle'])->middleware('throttle:auth')->name('api.auth');
-
-// Endpoint API Harga Sampah
-Route::get('/api/prices', [WasteTypeController::class, 'index'])->name('api.prices.index');
-Route::middleware(['auth', 'role:admin'])->group(function (): void {
-    Route::post('/api/prices', [WasteTypeController::class, 'store'])->name('api.prices.store');
-    Route::put('/api/prices/{id}', [WasteTypeController::class, 'update'])->whereNumber('id')->name('api.prices.update');
-    Route::delete('/api/prices/{id}', [WasteTypeController::class, 'destroy'])->whereNumber('id')->name('api.prices.destroy');
-});
-
-// Endpoint API Peringkat
-Route::get('/api/rankings', [RankingController::class, 'data'])
-    ->middleware(['auth', 'role:admin,pengguna'])
-    ->name('api.rankings');
-
-// Endpoint API Penarikan Saldo
-Route::middleware(['auth', 'role:admin,pengguna'])->group(function (): void {
-    Route::get('/api/withdrawals', [WithdrawalController::class, 'index'])->name('api.withdrawals');
-});
-Route::middleware(['auth', 'role:pengguna'])->group(function (): void {
-    Route::post('/api/withdrawals', [WithdrawalController::class, 'store'])->name('api.withdrawals.store');
-    Route::post('/api/withdrawals/{id}/cancel', [WithdrawalController::class, 'cancel'])
+    Route::get('/penarikan', [WithdrawalController::class, 'adminIndex'])->name('admin.withdrawals');
+    Route::put('/penarikan/{id}', [WithdrawalController::class, 'update'])
         ->whereNumber('id')
-        ->name('api.withdrawals.cancel');
+        ->name('admin.withdrawals.update');
 });
-Route::put('/api/withdrawals/{id}', [WithdrawalController::class, 'update'])
-    ->middleware(['auth', 'role:admin'])
-    ->whereNumber('id')
-    ->name('api.withdrawals.update');
 
-// Endpoint API Transaksi & Ringkasan Dashboard
-Route::get('/api/transactions', [TransactionController::class, 'index'])
-    ->middleware(['auth', 'role:admin,pengguna'])
-    ->name('api.transactions.index');
-Route::get('/api/dashboard', [TransactionController::class, 'dashboard'])
-    ->middleware(['auth', 'role:admin'])
-    ->name('api.dashboard');
-Route::post('/api/transactions', [TransactionController::class, 'store'])
-    ->middleware(['auth', 'role:pengguna'])
-    ->name('api.transactions.store');
-Route::put('/api/transactions/{id}', [TransactionController::class, 'update'])
-    ->middleware(['auth', 'role:admin,pengguna'])
-    ->whereNumber('id')
-    ->name('api.transactions.update');
+// Halaman & aksi khusus anggota (pengguna)
+Route::middleware(['auth', 'role:pengguna'])->group(function (): void {
+    Route::get('/beranda', UserHomeController::class)->name('user.home');
+
+    Route::get('/setor-sampah', [TransactionController::class, 'deposit'])->name('user.deposit');
+    Route::post('/setor-sampah', [TransactionController::class, 'store'])->name('user.deposit.store');
+
+    Route::get('/riwayat', [TransactionController::class, 'history'])->name('user.history');
+    Route::put('/transaksi/{id}', [TransactionController::class, 'update'])
+        ->whereNumber('id')
+        ->name('user.transactions.update');
+    Route::put('/transaksi/{id}/batal', [TransactionController::class, 'cancel'])
+        ->whereNumber('id')
+        ->name('user.transactions.cancel');
+
+    Route::get('/peringkat', [RankingController::class, 'user'])->name('user.ranking');
+
+    Route::get('/penarikan-saldo', [WithdrawalController::class, 'userIndex'])->name('user.withdrawals');
+    Route::post('/penarikan-saldo', [WithdrawalController::class, 'store'])->name('user.withdrawals.store');
+    Route::post('/penarikan-saldo/{id}/batal', [WithdrawalController::class, 'cancel'])
+        ->whereNumber('id')
+        ->name('user.withdrawals.cancel');
+});
+
+// Halaman & aksi profil yang dipakai bersama oleh admin dan anggota
+Route::middleware('auth')->group(function (): void {
+    Route::get('/profil', [ProfileController::class, 'show'])->name('profile');
+    Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+});

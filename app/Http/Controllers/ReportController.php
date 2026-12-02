@@ -38,6 +38,59 @@ class ReportController extends Controller
             ->where('transaksi.tanggal', '<', $end)
             ->where('transaksi.status', 'approved');
 
+        $search = trim((string) $request->query('q', ''));
+        $allowedStages = ['all', 'requested', 'pickup_confirmed', 'weighing'];
+        $stageFilter = (string) $request->query('stage', 'all');
+        if (! in_array($stageFilter, $allowedStages, true)) {
+            $stageFilter = 'all';
+        }
+
+        $allowedTypes = ['all', ...config('ecobank.kategori_sampah')];
+        $typeFilter = (string) $request->query('type', 'all');
+        if (! in_array($typeFilter, $allowedTypes, true)) {
+            $typeFilter = 'all';
+        }
+
+        $allPending = Transaction::with(['details.wasteType', 'user'])
+            ->whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id_transaksi')
+            ->limit(200)
+            ->get()
+            ->map(fn (Transaction $transaction): array => TransactionController::present($transaction));
+
+        $keyword = mb_strtolower($search, 'UTF-8');
+        $pendingTransactions = $allPending->filter(function (array $transaksi) use ($keyword, $stageFilter, $typeFilter): bool {
+            if ($keyword !== '') {
+                $haystack = mb_strtolower(
+                    "{$transaksi['name']} {$transaksi['id']} {$transaksi['waste']} {$transaksi['detail']}",
+                    'UTF-8',
+                );
+                if (! str_contains($haystack, $keyword)) {
+                    return false;
+                }
+            }
+
+            if ($stageFilter !== 'all' && $transaksi['stage'] !== $stageFilter) {
+                return false;
+            }
+
+            if ($typeFilter !== 'all' && ! in_array($typeFilter, $transaksi['wasteCategories'], true)) {
+                return false;
+            }
+
+            return true;
+        })->values();
+
+        $recentTransactions = Transaction::with(['details.wasteType', 'user'])
+            ->where('tanggal', '>=', $start)
+            ->where('tanggal', '<', $end)
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id_transaksi')
+            ->limit(3)
+            ->get()
+            ->map(fn (Transaction $transaction): array => TransactionController::present($transaction));
+
         return view('admin.transactions', [
             'reportMonth' => $month,
             'monthSummary' => [
@@ -48,6 +101,13 @@ class ReportController extends Controller
                 'approvedWeight' => (float) (clone $approvedDetails)->sum('detail_transaksi.berat_kg'),
                 'approvedValue' => (int) (clone $approvedDetails)->sum('detail_transaksi.subtotal'),
             ],
+            'pendingTransactions' => $pendingTransactions,
+            'totalActivePendingCount' => $allPending->count(),
+            'recentTransactions' => $recentTransactions,
+            'hasAnyTransactions' => Transaction::exists(),
+            'search' => $search,
+            'stageFilter' => $stageFilter,
+            'typeFilter' => $typeFilter,
         ]);
     }
 

@@ -6274,3 +6274,51 @@ button:active,
 .auth-submit:active {
     transform: scale(0.97);
 }
+
+
+/* SSR form & feedback helpers (tanpa mengubah desain utama) */
+.user-status.is-success {
+    color: #21834b;
+}
+
+.inline-notice.is-error {
+    color: #a34c40;
+}
+
+.field-error {
+    display: block;
+    margin: -12px 0 14px;
+    color: #a34c40;
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.field-error-inline {
+    display: block;
+    margin: 4px 0 0;
+    color: #a34c40;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.table-actions form,
+.waste-actions form,
+.withdrawal-admin-actions form,
+.withdrawal-history-status form,
+.dialog-actions form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.price-toolbar-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.filter-submit-btn {
+    min-height: 37px;
+    padding: 0 14px;
+}

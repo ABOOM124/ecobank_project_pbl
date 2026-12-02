@@ -2,17 +2,69 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\JsonResponse;
+use App\Models\Transaction;
+use App\Services\AvailableBalanceService;
+use App\Services\MonthlyRankingService;
+use Closure;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
-    public function update(Request $request): JsonResponse
+    public function show(
+        Request $request,
+        AvailableBalanceService $balanceService,
+        MonthlyRankingService $monthlyRanking,
+    ): View {
+        $user = $request->user();
+
+        if ($user->isAdmin()) {
+            $approvedDetails = DB::table('transaksi')
+                ->join('detail_transaksi', 'detail_transaksi.id_transaksi', '=', 'transaksi.id_transaksi')
+                ->where('transaksi.status', 'approved');
+
+            return view('profile', [
+                'adminStats' => [
+                    'totalTransactions' => Transaction::count(),
+                    'pendingTransactions' => Transaction::whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])->count(),
+                    'totalWeight' => (float) (clone $approvedDetails)->sum('detail_transaksi.berat_kg'),
+                    'totalValue' => (int) (clone $approvedDetails)->sum('detail_transaksi.subtotal'),
+                ],
+                'userStats' => null,
+            ]);
+        }
+
+        $approvedWeight = (float) DB::table('transaksi')
+            ->join('detail_transaksi', 'detail_transaksi.id_transaksi', '=', 'transaksi.id_transaksi')
+            ->where('transaksi.status', 'approved')
+            ->where('transaksi.id_pengguna', $user->id_pengguna)
+            ->sum('detail_transaksi.berat_kg');
+
+        $pendingCount = Transaction::where('id_pengguna', $user->id_pengguna)
+            ->whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])
+            ->count();
+
+        $ranking = $monthlyRanking->build((int) $user->id_pengguna);
+
+        return view('profile', [
+            'adminStats' => null,
+            'userStats' => [
+                'balance' => $balanceService->forUser((int) $user->id_pengguna),
+                'approvedWeight' => $approvedWeight,
+                'pendingCount' => $pendingCount,
+                'rank' => $ranking['currentUser']['rank'],
+            ],
+        ]);
+    }
+
+    public function update(Request $request): RedirectResponse
     {
         $user = $request->user();
 
-        $data = $this->validateOrFail($request, [
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'address' => ['nullable', 'string', 'max:255'],
             'email' => [
@@ -23,19 +75,19 @@ class ProfileController extends Controller
             ],
             'phone' => ['required', 'string', 'min:8', 'max:20', 'regex:/^[0-9+() -]{8,20}$/'],
             'district' => ['required', Rule::in(config('ecobank.kecamatan'))],
-            'password' => ['nullable', 'string', 'min:8', 'max:72'],
-            'currentPassword' => ['required_with:password', 'current_password'],
+            'password' => [
+                'nullable',
+                'string',
+                'min:8',
+                'max:72',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (is_string($value) && strlen($value) > 72) {
+                        $fail('Password maksimal 72 byte.');
+                    }
+                },
+            ],
+            'currentPassword' => ['required_with:password', 'nullable', 'current_password'],
         ]);
-        if ($data instanceof JsonResponse) {
-            return $data;
-        }
-
-        if (isset($data['password']) && strlen($data['password']) > 72) {
-            return response()->json([
-                'error' => 'Password maksimal 72 byte.',
-                'errors' => ['password' => ['Password maksimal 72 byte.']],
-            ], 422);
-        }
 
         $updates = [
             'nama' => $data['name'],
@@ -54,6 +106,6 @@ class ProfileController extends Controller
 
         $user->update($updates);
 
-        return response()->json(['data' => $this->formatUser($user)]);
+        return redirect()->route('profile')->with('success', 'Profil berhasil diperbarui.');
     }
 }

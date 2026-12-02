@@ -6,6 +6,21 @@
 @section('page-id', 'user-withdrawals')
 @section('main-class', 'app-main user-tool-main withdrawal-page')
 
+@php
+    $selectedBank = old('payoutBank', $savedAccount['bank'] ?? '');
+    $selectedNumber = old('accountNumber', $savedAccount['accountNumber'] ?? '');
+    $selectedName = old('accountName', $savedAccount['accountName'] ?? '');
+    $selectedAmount = max(0, (int) old('amount', 0));
+    $canWithdraw = $availableBalance >= $minimumAmount;
+    $statusLabels = [
+        'pending' => 'Menunggu pemeriksaan',
+        'approved' => 'Disetujui · menunggu transfer',
+        'paid' => 'Dana sudah dikirim',
+        'rejected' => 'Ditolak',
+        'cancelled' => 'Dibatalkan',
+    ];
+@endphp
+
 @section('content')
     <div class="page-intro">
         <div>
@@ -17,7 +32,16 @@
             </a>
         </div>
     </div>
-    <p class="user-status" data-withdrawal-feedback role="status" aria-live="polite" hidden></p>
+
+    @if (session('success'))
+        <p class="user-status is-success" data-withdrawal-feedback role="status" aria-live="polite">
+            {{ session('success') }}
+        </p>
+    @elseif ($errors->any())
+        <p class="user-status" data-withdrawal-feedback role="status" aria-live="polite">
+            {{ $errors->first() }}
+        </p>
+    @endif
 
     <div class="withdrawal-layout">
         <section class="withdrawal-form-card" aria-labelledby="withdrawal-form-title">
@@ -25,29 +49,40 @@
             <div class="withdrawal-available">
                 <div>
                     <span>Saldo tersedia</span>
-                    <strong data-withdrawal-balance>Memuat saldo...</strong>
+                    <strong data-withdrawal-balance>Rp {{ number_format($availableBalance, 0, ',', '.') }}</strong>
                 </div>
                 <span class="withdrawal-minimum">
-                    Minimal tarik <b data-withdrawal-minimum>Rp {{ number_format(config('ecobank.minimal_penarikan'), 0, ',', '.') }}</b>
+                    Minimal tarik <b data-withdrawal-minimum>Rp {{ number_format($minimumAmount, 0, ',', '.') }}</b>
                 </span>
             </div>
 
-            <form data-withdrawal-form>
+            <form method="POST" action="{{ route('user.withdrawals.store') }}" data-withdrawal-form
+                data-available-balance="{{ $availableBalance }}">
+                @csrf
+
                 <label for="withdrawal-amount">Nominal penarikan</label>
                 <div class="withdrawal-amount-field">
                     <span>Rp</span>
                     <input id="withdrawal-amount" name="amount" type="number"
-                        min="{{ config('ecobank.minimal_penarikan') }}" step="1000" inputmode="numeric"
-                        placeholder="Contoh: 50.000" required />
-                    <button type="button" data-withdrawal-all>Tarik semua</button>
+                        min="{{ $minimumAmount }}" max="{{ $availableBalance }}" step="1000" inputmode="numeric"
+                        value="{{ old('amount') }}" placeholder="Contoh: 50.000" required />
+                    <button type="button" data-withdrawal-all @disabled(! $canWithdraw)>Tarik semua</button>
                 </div>
+                @error('amount')
+                    <small class="field-error-inline">{{ $message }}</small>
+                @enderror
+
                 <div class="withdrawal-quick-amounts" aria-label="Pilihan nominal cepat">
-                    <button type="button" data-withdrawal-quick="50000">Rp 50.000</button>
-                    <button type="button" data-withdrawal-quick="75000">Rp 75.000</button>
-                    <button type="button" data-withdrawal-quick="all">Semua saldo</button>
+                    <button type="button" data-withdrawal-quick="50000" @disabled(50000 > $availableBalance)>Rp 50.000</button>
+                    <button type="button" data-withdrawal-quick="75000" @disabled(75000 > $availableBalance)>Rp 75.000</button>
+                    <button type="button" data-withdrawal-quick="all" @disabled(! $canWithdraw)>Semua saldo</button>
                 </div>
                 <small class="withdrawal-hint" data-withdrawal-hint>
-                    Minimal Rp {{ number_format(config('ecobank.minimal_penarikan'), 0, ',', '.') }} dan maksimal sesuai saldo tersedia.
+                    @if ($canWithdraw)
+                        Minimal Rp {{ number_format($minimumAmount, 0, ',', '.') }} dan maksimal sesuai saldo tersedia.
+                    @else
+                        Saldo tersedia belum mencapai minimal penarikan Rp {{ number_format($minimumAmount, 0, ',', '.') }}.
+                    @endif
                 </small>
 
                 <label for="withdrawal-bank">Bank / e-wallet tujuan</label>
@@ -55,28 +90,38 @@
                     <option value="">Pilih bank / e-wallet</option>
                     <optgroup label="Bank">
                         @foreach (['BCA', 'BRI', 'BNI', 'Mandiri', 'BTN'] as $bank)
-                            <option value="{{ $bank }}">{{ $bank }}</option>
+                            <option value="{{ $bank }}" @selected($selectedBank === $bank)>{{ $bank }}</option>
                         @endforeach
                     </optgroup>
                     <optgroup label="E-wallet">
                         @foreach (['DANA', 'GoPay', 'OVO', 'ShopeePay', 'LinkAja'] as $ewallet)
-                            <option value="{{ $ewallet }}">{{ $ewallet }}</option>
+                            <option value="{{ $ewallet }}" @selected($selectedBank === $ewallet)>{{ $ewallet }}</option>
                         @endforeach
                     </optgroup>
                 </select>
+                @error('payoutBank')
+                    <small class="field-error-inline">{{ $message }}</small>
+                @enderror
 
                 <label for="withdrawal-account-number">Nomor rekening / akun</label>
                 <input id="withdrawal-account-number" name="accountNumber" type="text" inputmode="numeric"
-                    autocomplete="off" pattern="[0-9]{8,20}" maxlength="20" placeholder="Contoh: 1234567890" required />
+                    autocomplete="off" pattern="[0-9]{8,20}" maxlength="20"
+                    value="{{ $selectedNumber }}" placeholder="Contoh: 1234567890" required />
+                @error('accountNumber')
+                    <small class="field-error-inline">{{ $message }}</small>
+                @enderror
                 <small class="withdrawal-hint">Periksa kembali nomor tujuan. Transfer ke nomor yang salah tidak bisa dibatalkan.</small>
 
                 <label for="withdrawal-account-name">Nama pemilik rekening</label>
                 <input id="withdrawal-account-name" name="accountName" type="text" autocomplete="name"
-                    maxlength="100" placeholder="Nama sesuai rekening" required />
+                    maxlength="100" value="{{ $selectedName }}" placeholder="Nama sesuai rekening" required />
+                @error('accountName')
+                    <small class="field-error-inline">{{ $message }}</small>
+                @enderror
                 <small class="withdrawal-hint">Pastikan nama sesuai dengan pemilik rekening agar penarikan tidak ditolak.</small>
 
                 <label class="withdrawal-save-account">
-                    <input type="checkbox" name="saveAccount" value="1" />
+                    <input type="checkbox" name="saveAccount" value="1" @checked(old('saveAccount')) />
                     <span>Simpan rekening ini untuk penarikan berikutnya</span>
                 </label>
 
@@ -86,7 +131,9 @@
                 </div>
                 <div class="withdrawal-form-actions">
                     <a class="button button-secondary" href="{{ route('user.home') }}">Kembali ke beranda</a>
-                    <button class="button button-primary" type="submit" data-withdrawal-submit>Ajukan penarikan</button>
+                    <button class="button button-primary" type="submit" data-withdrawal-submit @disabled(! $canWithdraw)>
+                        Ajukan penarikan
+                    </button>
                 </div>
             </form>
         </section>
@@ -95,15 +142,29 @@
             <section class="withdrawal-summary" aria-labelledby="withdrawal-summary-title">
                 <h2 id="withdrawal-summary-title">Ringkasan penarikan</h2>
                 <dl>
-                    <div><dt>Nominal penarikan</dt><dd data-withdrawal-summary-amount>Rp 0</dd></div>
-                    <div><dt>Biaya admin</dt><dd class="withdrawal-free">Rp 0</dd></div>
-                    <div class="withdrawal-total"><dt>Total diterima</dt><dd data-withdrawal-summary-total>Rp 0</dd></div>
-                    <div><dt>Sisa saldo</dt><dd data-withdrawal-summary-remaining>Rp 0</dd></div>
+                    <div>
+                        <dt>Nominal penarikan</dt>
+                        <dd data-withdrawal-summary-amount>Rp {{ number_format($selectedAmount, 0, ',', '.') }}</dd>
+                    </div>
+                    <div>
+                        <dt>Biaya admin</dt>
+                        <dd class="withdrawal-free">Rp 0</dd>
+                    </div>
+                    <div class="withdrawal-total">
+                        <dt>Total diterima</dt>
+                        <dd data-withdrawal-summary-total>Rp {{ number_format($selectedAmount, 0, ',', '.') }}</dd>
+                    </div>
+                    <div>
+                        <dt>Sisa saldo</dt>
+                        <dd data-withdrawal-summary-remaining>Rp {{ number_format(max(0, $availableBalance - $selectedAmount), 0, ',', '.') }}</dd>
+                    </div>
                 </dl>
                 <div class="withdrawal-destination">
                     <span>Rekening tujuan</span>
-                    <strong data-withdrawal-destination>Belum dipilih</strong>
-                    <small data-withdrawal-destination-name></small>
+                    <strong data-withdrawal-destination>
+                        {{ $selectedBank ? ($selectedBank . ($selectedNumber ? ' · ' . $selectedNumber : '')) : 'Belum dipilih' }}
+                    </strong>
+                    <small data-withdrawal-destination-name>{{ $selectedName }}</small>
                 </div>
             </section>
             <section class="withdrawal-flow" aria-labelledby="withdrawal-flow-title">
@@ -125,7 +186,35 @@
             </div>
         </div>
         <div class="withdrawal-history-list" data-withdrawal-history>
-            <p class="inline-notice">Memuat riwayat penarikan...</p>
+            @forelse ($withdrawals as $item)
+                <article class="withdrawal-history-item">
+                    <div class="withdrawal-history-main">
+                        <strong>{{ $item['code'] }} · Rp {{ number_format($item['amount'], 0, ',', '.') }}</strong>
+                        <small>{{ $item['payoutBank'] }} · {{ $item['accountNumber'] }} · {{ $item['accountName'] }}</small>
+                        <time>{{ $item['createdAtLabel'] }}</time>
+                        @if ($item['rejectionReason'])
+                            <small class="withdrawal-reason">Alasan: {{ $item['rejectionReason'] }}</small>
+                        @endif
+                        @if ($item['transferReference'])
+                            <small>Referensi transfer: {{ $item['transferReference'] }}</small>
+                        @endif
+                    </div>
+                    <div class="withdrawal-history-status">
+                        <span class="withdrawal-status status-{{ $item['status'] }}">
+                            {{ $statusLabels[$item['status']] ?? $item['status'] }}
+                        </span>
+                        @if ($item['status'] === 'pending')
+                            <form method="POST" action="{{ route('user.withdrawals.cancel', $item['id']) }}"
+                                data-confirm-message="Batalkan permintaan penarikan ini? Saldo akan tersedia kembali.">
+                                @csrf
+                                <button class="text-link" type="submit">Batalkan permintaan</button>
+                            </form>
+                        @endif
+                    </div>
+                </article>
+            @empty
+                <p class="inline-notice">Belum ada permintaan penarikan.</p>
+            @endforelse
         </div>
     </section>
 @endsection

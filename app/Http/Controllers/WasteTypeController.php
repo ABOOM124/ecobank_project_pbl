@@ -3,33 +3,48 @@
 namespace App\Http\Controllers;
 
 use App\Models\WasteType;
-use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class WasteTypeController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): View
     {
-        $items = WasteType::where('aktif', true)
+        $search = trim((string) $request->query('q', ''));
+
+        $allItems = WasteType::where('aktif', true)
             ->orderBy('kategori')
             ->orderBy('nama_sampah')
-            ->get()
-            ->map(fn (WasteType $item): array => $this->present($item));
+            ->get();
 
-        return response()->json(['data' => $items]);
+        $keyword = mb_strtolower($search, 'UTF-8');
+        $filteredItems = $keyword === ''
+            ? $allItems
+            : $allItems->filter(function (WasteType $item) use ($keyword): bool {
+                $haystack = mb_strtolower("{$item->nama_sampah} {$item->kategori}", 'UTF-8');
+
+                return str_contains($haystack, $keyword);
+            })->values();
+
+        return view('admin.prices', [
+            'totalActiveCount' => $allItems->count(),
+            'allCountsByCategory' => $allItems->groupBy('kategori')->map->count(),
+            'itemsByCategory' => $filteredItems->groupBy('kategori'),
+            'search' => $search,
+        ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request): RedirectResponse
     {
         $data = $this->validateWasteType($request);
-        if ($data instanceof JsonResponse) {
-            return $data;
-        }
 
         if ($this->isDuplicate($data['category'], $data['name'])) {
-            return response()->json(['error' => 'Jenis sampah tersebut sudah terdaftar.'], 409);
+            return redirect()->route('admin.prices')
+                ->withErrors(['name' => 'Jenis sampah tersebut sudah terdaftar.'])
+                ->withInput();
         }
 
         $item = WasteType::create([
@@ -39,23 +54,25 @@ class WasteTypeController extends Controller
             'aktif' => true,
         ]);
 
-        return response()->json(['data' => $this->present($item)], 201);
+        return redirect()->route('admin.prices')->with(
+            'success',
+            "{$item->nama_sampah} disimpan dengan harga Rp ".number_format((int) $item->harga_per_kg, 0, ',', '.').'/kg.',
+        );
     }
 
-    public function update(Request $request, int $id): JsonResponse
+    public function update(Request $request, int $id): RedirectResponse
     {
         $item = WasteType::where('aktif', true)->find($id);
         if (! $item) {
-            return response()->json(['error' => 'Jenis sampah tidak ditemukan.'], 404);
+            abort(404);
         }
 
         $data = $this->validateWasteType($request);
-        if ($data instanceof JsonResponse) {
-            return $data;
-        }
 
         if ($this->isDuplicate($data['category'], $data['name'], $item->id_sampah)) {
-            return response()->json(['error' => 'Jenis sampah tersebut sudah terdaftar.'], 409);
+            return redirect()->route('admin.prices')
+                ->withErrors(['name' => 'Jenis sampah tersebut sudah terdaftar.'])
+                ->withInput();
         }
 
         $item->update([
@@ -64,36 +81,48 @@ class WasteTypeController extends Controller
             'harga_per_kg' => $data['price'],
         ]);
 
-        return response()->json(['data' => $this->present($item)]);
+        return redirect()->route('admin.prices')->with(
+            'success',
+            "{$item->nama_sampah} disimpan dengan harga Rp ".number_format((int) $item->harga_per_kg, 0, ',', '.').'/kg.',
+        );
     }
 
-    public function destroy(int $id): JsonResponse
+    public function destroy(int $id): RedirectResponse
     {
-        return DB::transaction(function () use ($id): JsonResponse {
+        $result = DB::transaction(function () use ($id): array {
             $item = WasteType::where('aktif', true)->lockForUpdate()->find($id);
             if (! $item) {
-                return response()->json(['error' => 'Jenis sampah tidak ditemukan.'], 404);
+                abort(404);
             }
 
             $usedCount = DB::table('detail_transaksi')->where('id_sampah', $id)->count();
             if ($usedCount > 0) {
-                return response()->json([
+                return [
                     'error' => "{$item->nama_sampah} tidak dapat dihapus karena sudah dipakai {$usedCount} transaksi. Riwayat transaksi harus dipertahankan.",
-                ], 409);
+                ];
             }
 
+            $name = $item->nama_sampah;
             $item->delete();
 
-            return response()->json(['data' => ['id' => $id, 'deleted' => true]]);
+            return ['deletedName' => $name];
         });
+
+        if (isset($result['error'])) {
+            return redirect()->route('admin.prices')
+                ->withErrors(['price' => $result['error']]);
+        }
+
+        return redirect()->route('admin.prices')
+            ->with('success', "{$result['deletedName']} berhasil dihapus.");
     }
 
-    private function validateWasteType(Request $request): array|JsonResponse
+    private function validateWasteType(Request $request): array
     {
-        return $this->validateOrFail($request, [
+        return $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'category' => ['required', Rule::in(config('ecobank.kategori_sampah'))],
-            'price' => ['required', 'integer', 'min:1'],
+            'price' => ['required', 'integer', 'min:1', 'max:10000000'],
         ]);
     }
 
@@ -103,15 +132,5 @@ class WasteTypeController extends Controller
             ->where('nama_sampah', $name)
             ->when($ignoreId !== null, fn ($q) => $q->whereKeyNot($ignoreId))
             ->exists();
-    }
-
-    private function present(WasteType $item): array
-    {
-        return [
-            'id' => (int) $item->id_sampah,
-            'name' => $item->nama_sampah,
-            'category' => $item->kategori,
-            'price' => (int) $item->harga_per_kg,
-        ];
     }
 }

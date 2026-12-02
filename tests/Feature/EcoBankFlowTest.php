@@ -26,27 +26,29 @@ class EcoBankFlowTest extends TestCase
         $kardus = $this->makeWasteType('Kardus', 'Kertas', 3800);
 
         $this->actingAs($user)
-            ->postJson('/api/transactions', [
+            ->post(route('user.deposit.store'), [
                 'wasteTypeIds' => [$botol->id_sampah, $kardus->id_sampah],
                 'deliveryMethod' => 'self_delivery',
             ])
-            ->assertCreated()
-            ->assertJsonPath('data.weight', 0)
-            ->assertJsonPath('data.value', 0)
-            ->assertJsonPath('data.status', 'pending')
-            ->assertJsonPath('data.deliveryMethod', 'self_delivery')
-            ->assertJsonPath('data.month', now()->format('Y-m'))
-            ->assertJsonCount(2, 'data.items');
+            ->assertRedirect(route('user.deposit'))
+            ->assertSessionHas('success');
+
+        $transaction = Transaction::firstOrFail();
+        $this->assertSame('pending', $transaction->status);
+        $this->assertSame('self_delivery', $transaction->metode_pengiriman);
+        $this->assertCount(2, $transaction->details);
+        $this->assertSame(0.0, (float) $transaction->details->sum('berat_kg'));
+        $this->assertSame(0, (int) $transaction->details->sum('subtotal'));
 
         $this->makeTransaction($otherUser, $botol, 10, 65000, 'approved', 'EB-OTHER-APPROVED');
 
-        $this->getJson('/api/transactions')
+        $this->get(route('user.history'))
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonCount(2, 'data.0.items')
-            ->assertJsonPath('data.0.name', $user->nama)
-            ->assertJsonPath('summary.balance', 0)
-            ->assertJsonPath('summary.pendingCount', 1);
+            ->assertViewHas('transactions', fn ($txs): bool => $txs->count() === 1 && count($txs->first()['items']) === 2)
+            ->assertViewHas('summary.balance', 0)
+            ->assertViewHas('summary.pendingCount', 1)
+            ->assertSee($transaction->kode_transaksi)
+            ->assertDontSee('EB-OTHER-APPROVED');
     }
 
     public function test_pickup_deposit_requires_confirmation_and_actual_weight_before_credit(): void
@@ -56,33 +58,47 @@ class EcoBankFlowTest extends TestCase
         $wasteType = $this->makeWasteType('Botol plastik', 'Plastik', 6500);
 
         $this->actingAs($member)
-            ->postJson('/api/transactions', [
+            ->post(route('user.deposit.store'), [
                 'wasteTypeId' => $wasteType->id_sampah,
                 'deliveryMethod' => 'pickup',
                 'pickupAddress' => 'Jl. Melati No. 10, Batam Kota',
             ])
-            ->assertCreated()
-            ->assertJsonPath('data.status', 'pending')
-            ->assertJsonPath('data.stage', 'requested')
-            ->assertJsonPath('data.deliveryMethod', 'pickup');
+            ->assertRedirect(route('user.deposit'))
+            ->assertSessionHas('success');
 
         $transaction = Transaction::firstOrFail();
+        $this->assertSame('pending', $transaction->status);
+        $this->assertSame('requested', $transaction->tahap_proses);
+        $this->assertSame('pickup', $transaction->metode_pengiriman);
+
         $this->actingAs($admin)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, [
+            ->from(route('admin.transactions'))
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
                 'action' => 'finalize_weighing',
                 'actualWeight' => '2.50',
             ])
-            ->assertConflict();
+            ->assertRedirect(route('admin.transactions'))
+            ->assertSessionHasErrors('transaction');
 
-        $this->putJson('/api/transactions/'.$transaction->id_transaksi, ['action' => 'confirm_pickup'])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'pending')
-            ->assertJsonPath('data.stage', 'pickup_confirmed');
+        $this->from(route('admin.transactions'))
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'confirm_pickup',
+            ])
+            ->assertRedirect(route('admin.transactions'))
+            ->assertSessionHas('success');
 
-        $this->putJson('/api/transactions/'.$transaction->id_transaksi, ['action' => 'start_weighing'])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'pending')
-            ->assertJsonPath('data.stage', 'weighing');
+        $this->assertDatabaseHas('transaksi', [
+            'id_transaksi' => $transaction->id_transaksi,
+            'status' => 'pending',
+            'tahap_proses' => 'pickup_confirmed',
+        ]);
+
+        $this->from(route('admin.transactions'))
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'start_weighing',
+            ])
+            ->assertRedirect(route('admin.transactions'))
+            ->assertSessionHas('success');
 
         $this->assertDatabaseHas('transaksi', [
             'id_transaksi' => $transaction->id_transaksi,
@@ -94,20 +110,19 @@ class EcoBankFlowTest extends TestCase
             'subtotal' => 0,
         ]);
 
-        $this->putJson('/api/transactions/'.$transaction->id_transaksi, [
-            'action' => 'finalize_weighing',
-            'actualWeight' => '3.25',
-        ])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'approved')
-            ->assertJsonPath('data.stage', 'completed')
-            ->assertJsonPath('data.weight', 3.25)
-            ->assertJsonPath('data.value', 21125);
+        $this->from(route('admin.transactions'))
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'finalize_weighing',
+                'actualWeight' => '3.25',
+            ])
+            ->assertRedirect(route('admin.transactions'))
+            ->assertSessionHas('success');
 
         $this->assertDatabaseHas('transaksi', [
             'id_transaksi' => $transaction->id_transaksi,
             'metode_pengiriman' => 'pickup',
             'status' => 'approved',
+            'tahap_proses' => 'completed',
             'id_pengurus' => $admin->ensurePengurusId(),
         ]);
         $this->assertDatabaseHas('detail_transaksi', [
@@ -124,37 +139,48 @@ class EcoBankFlowTest extends TestCase
         $wasteType = $this->makeWasteType('Kardus', 'Kertas', 3800);
 
         $this->actingAs($member)
-            ->postJson('/api/transactions', [
+            ->post(route('user.deposit.store'), [
                 'wasteTypeId' => $wasteType->id_sampah,
                 'deliveryMethod' => 'self_delivery',
             ])
-            ->assertCreated()
-            ->assertJsonPath('data.stage', 'requested')
-            ->assertJsonPath('data.deliveryMethod', 'self_delivery');
+            ->assertRedirect(route('user.deposit'))
+            ->assertSessionHas('success');
 
         $transaction = Transaction::firstOrFail();
-        $this->actingAs($admin)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, ['action' => 'start_weighing'])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'pending')
-            ->assertJsonPath('data.stage', 'weighing');
 
-        $this->putJson('/api/transactions/'.$transaction->id_transaksi, [
+        $this->actingAs($admin)
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'start_weighing',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('transaksi', [
+            'id_transaksi' => $transaction->id_transaksi,
+            'status' => 'pending',
+            'tahap_proses' => 'weighing',
+        ]);
+
+        $this->put(route('admin.transactions.update', $transaction->id_transaksi), [
             'action' => 'finalize_weighing',
             'actualWeight' => '3.50',
         ])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'approved')
-            ->assertJsonPath('data.value', 13300);
+            ->assertRedirect()
+            ->assertSessionHas('success');
 
         $this->actingAs($member)
-            ->getJson('/api/transactions')
+            ->get(route('user.history'))
             ->assertOk()
-            ->assertJsonPath('summary.balance', 13300)
-            ->assertJsonPath('summary.approvedWeight', 3.5)
-            ->assertJsonPath('summary.pendingCount', 0)
-            ->assertJsonPath('data.0.status', 'approved')
-            ->assertJsonPath('data.0.value', 13300);
+            ->assertViewHas('summary.balance', 13300)
+            ->assertViewHas('summary.approvedWeight', 3.5)
+            ->assertViewHas('summary.pendingCount', 0)
+            ->assertSee('Rp 13.300')
+            ->assertSee('Selesai');
+
+        $this->get(route('user.home'))
+            ->assertOk()
+            ->assertViewHas('balance', 13300)
+            ->assertSee('Rp 13.300');
     }
 
     public function test_admin_can_weigh_each_type_in_a_multi_type_request_together(): void
@@ -164,52 +190,54 @@ class EcoBankFlowTest extends TestCase
         $plastic = $this->makeWasteType('Botol plastik', 'Plastik', 6500);
         $cardboard = $this->makeWasteType('Kardus', 'Kertas', 3800);
 
-        $response = $this->actingAs($member)
-            ->postJson('/api/transactions', [
+        $this->actingAs($member)
+            ->post(route('user.deposit.store'), [
                 'wasteTypeIds' => [$plastic->id_sampah, $cardboard->id_sampah],
                 'deliveryMethod' => 'self_delivery',
             ])
-            ->assertCreated()
-            ->assertJsonCount(2, 'data.items');
+            ->assertRedirect(route('user.deposit'))
+            ->assertSessionHas('success');
 
-        $dbId = $response->json('data.dbId');
-        $items = $response->json('data.items');
+        $transaction = Transaction::with('details')->firstOrFail();
+        $details = $transaction->details->values();
+        $this->assertCount(2, $details);
+
         $weightsByDetailId = [
-            $items[0]['detailId'] => '2.50',
-            $items[1]['detailId'] => '3.25',
+            $details[0]->id_detail => '2.50',
+            $details[1]->id_detail => '3.25',
         ];
 
         $this->actingAs($admin)
-            ->putJson('/api/transactions/'.$dbId, ['action' => 'start_weighing'])
-            ->assertOk()
-            ->assertJsonPath('data.stage', 'weighing');
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'start_weighing',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
 
-        $this->putJson('/api/transactions/'.$dbId, [
+        $this->put(route('admin.transactions.update', $transaction->id_transaksi), [
             'action' => 'finalize_weighing',
             'actualWeights' => $weightsByDetailId,
         ])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'approved')
-            ->assertJsonPath('data.weight', 5.75)
-            ->assertJsonPath('data.value', 28600);
+            ->assertRedirect()
+            ->assertSessionHas('success');
 
         $this->assertDatabaseHas('detail_transaksi', [
-            'id_detail' => $items[0]['detailId'],
+            'id_detail' => $details[0]->id_detail,
             'berat_kg' => 2.5,
             'subtotal' => 16250,
         ]);
         $this->assertDatabaseHas('detail_transaksi', [
-            'id_detail' => $items[1]['detailId'],
+            'id_detail' => $details[1]->id_detail,
             'berat_kg' => 3.25,
             'subtotal' => 12350,
         ]);
 
         $this->actingAs($member)
-            ->getJson('/api/transactions')
+            ->get(route('user.history'))
             ->assertOk()
-            ->assertJsonPath('summary.balance', 28600)
-            ->assertJsonPath('summary.approvedWeight', 5.75)
-            ->assertJsonPath('summary.pendingCount', 0);
+            ->assertViewHas('summary.balance', 28600)
+            ->assertViewHas('summary.approvedWeight', 5.75)
+            ->assertViewHas('summary.pendingCount', 0);
     }
 
     public function test_user_can_edit_and_cancel_only_their_unprocessed_deposits(): void
@@ -221,27 +249,27 @@ class EcoBankFlowTest extends TestCase
         $otherWasteType = $this->makeWasteType('Kardus', 'Kertas', 3800);
 
         $this->actingAs($member)
-            ->postJson('/api/transactions', [
+            ->post(route('user.deposit.store'), [
                 'wasteTypeId' => $wasteType->id_sampah,
                 'deliveryMethod' => 'self_delivery',
             ])
-            ->assertCreated();
+            ->assertRedirect(route('user.deposit'));
         $transaction = Transaction::firstOrFail();
 
         $this->actingAs($otherMember)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, ['action' => 'cancel'])
+            ->put(route('user.transactions.cancel', $transaction->id_transaksi))
             ->assertNotFound();
 
         $this->actingAs($member)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, [
+            ->from(route('user.deposit'))
+            ->put(route('user.transactions.update', $transaction->id_transaksi), [
                 'action' => 'edit',
                 'wasteTypeId' => $otherWasteType->id_sampah,
                 'deliveryMethod' => 'pickup',
                 'pickupAddress' => 'Jl. Melati No. 10',
             ])
-            ->assertOk()
-            ->assertJsonPath('data.weight', 0)
-            ->assertJsonPath('data.value', 0);
+            ->assertRedirect(route('user.deposit'))
+            ->assertSessionHas('success');
 
         $this->assertDatabaseHas('transaksi', [
             'id_transaksi' => $transaction->id_transaksi,
@@ -257,26 +285,46 @@ class EcoBankFlowTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, ['action' => 'confirm_pickup'])
-            ->assertOk();
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'confirm_pickup',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
         $this->actingAs($member)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, ['action' => 'cancel'])
-            ->assertConflict();
+            ->from(route('user.history'))
+            ->put(route('user.transactions.cancel', $transaction->id_transaksi))
+            ->assertRedirect(route('user.history'))
+            ->assertSessionHasErrors('transaction');
+
         $this->actingAs($admin)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, ['action' => 'start_weighing'])
-            ->assertOk();
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'start_weighing',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
         $this->actingAs($member)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, [
+            ->from(route('user.history'))
+            ->put(route('user.transactions.update', $transaction->id_transaksi), [
                 'action' => 'edit',
                 'wasteTypeId' => $wasteType->id_sampah,
                 'deliveryMethod' => 'self_delivery',
             ])
-            ->assertConflict();
+            ->assertRedirect(route('user.history'))
+            ->assertSessionHasErrors('transaction');
 
         $this->actingAs($admin)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, ['action' => 'cancel'])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'cancelled');
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'cancel',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('transaksi', [
+            'id_transaksi' => $transaction->id_transaksi,
+            'status' => 'cancelled',
+        ]);
     }
 
     public function test_user_can_cancel_self_delivery_while_admin_is_weighing_before_approval(): void
@@ -286,9 +334,15 @@ class EcoBankFlowTest extends TestCase
         $transaction = $this->makeTransaction($member, $wasteType, 2, 13000, 'pending', 'EB-SELF-CANCEL', 'weighing');
 
         $this->actingAs($member)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, ['action' => 'cancel'])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'cancelled');
+            ->from(route('user.deposit'))
+            ->put(route('user.transactions.cancel', $transaction->id_transaksi))
+            ->assertRedirect(route('user.deposit'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('transaksi', [
+            'id_transaksi' => $transaction->id_transaksi,
+            'status' => 'cancelled',
+        ]);
     }
 
     public function test_admin_cannot_edit_weight_and_completed_deposits_are_final(): void
@@ -299,28 +353,31 @@ class EcoBankFlowTest extends TestCase
         $transaction = $this->makeTransaction($member, $wasteType, 2, 13000, 'pending', 'EB-EDIT-COMPLETED', 'weighing');
 
         $this->actingAs($admin)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, [
+            ->from(route('admin.transactions'))
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
                 'action' => 'edit_weight',
                 'actualWeight' => '3.25',
             ])
-            ->assertUnprocessable();
+            ->assertRedirect(route('admin.transactions'))
+            ->assertSessionHasErrors('action');
 
-        $this->putJson('/api/transactions/'.$transaction->id_transaksi, [
+        $this->put(route('admin.transactions.update', $transaction->id_transaksi), [
             'action' => 'finalize_weighing',
             'actualWeight' => '3.25',
         ])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'approved')
-            ->assertJsonPath('data.stage', 'completed');
+            ->assertRedirect()
+            ->assertSessionHas('success');
 
         $this->actingAs($member)
-            ->getJson('/api/transactions')
+            ->get(route('user.history'))
             ->assertOk()
-            ->assertJsonPath('summary.balance', 21125)
-            ->assertJsonPath('summary.approvedWeight', 3.25);
+            ->assertViewHas('summary.balance', 21125)
+            ->assertViewHas('summary.approvedWeight', 3.25);
 
-        $this->putJson('/api/transactions/'.$transaction->id_transaksi, ['action' => 'cancel'])
-            ->assertConflict();
+        $this->from(route('user.history'))
+            ->put(route('user.transactions.cancel', $transaction->id_transaksi))
+            ->assertRedirect(route('user.history'))
+            ->assertSessionHasErrors('transaction');
     }
 
     public function test_pickup_address_is_required_only_for_pickup_deposits(): void
@@ -329,34 +386,46 @@ class EcoBankFlowTest extends TestCase
         $wasteType = $this->makeWasteType('Kardus', 'Kertas', 3800);
 
         $this->actingAs($user)
-            ->postJson('/api/transactions', [
+            ->from(route('user.deposit'))
+            ->post(route('user.deposit.store'), [
                 'wasteTypeId' => $wasteType->id_sampah,
                 'deliveryMethod' => 'pickup',
             ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('pickupAddress');
+            ->assertRedirect(route('user.deposit'))
+            ->assertSessionHasErrors('pickupAddress');
     }
 
     public function test_only_admin_can_change_waste_prices(): void
     {
         $member = $this->makeUser('member@example.test');
         $this->actingAs($member)
-            ->postJson('/api/prices', [
+            ->post(route('admin.prices.store'), [
                 'name' => 'Kardus',
                 'category' => 'Kertas',
                 'price' => 3800,
             ])
-            ->assertForbidden();
+            ->assertRedirect(route('user.home'));
 
         $admin = $this->makeUser('admin@example.test', 'admin');
         $this->actingAs($admin)
-            ->postJson('/api/prices', [
+            ->post(route('admin.prices.store'), [
                 'name' => 'Kardus',
                 'category' => 'Kertas',
                 'price' => 3800,
             ])
-            ->assertCreated()
-            ->assertJsonPath('data.price', 3800);
+            ->assertRedirect(route('admin.prices'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('jenis_sampah', [
+            'nama_sampah' => 'Kardus',
+            'kategori' => 'Kertas',
+            'harga_per_kg' => 3800,
+        ]);
+
+        $this->get(route('admin.prices', ['q' => 'Kardus']))
+            ->assertOk()
+            ->assertSee('Kardus')
+            ->assertSee('Rp 3.800');
     }
 
     public function test_admin_dashboard_summary_uses_approved_transactions_and_current_periods(): void
@@ -370,17 +439,18 @@ class EcoBankFlowTest extends TestCase
         $this->makeTransaction($member, $wasteType, 1.5, 9750, 'weighing', 'EB-DASH-WEIGHING', 'weighing', 'pickup');
 
         $this->actingAs($admin)
-            ->getJson('/api/dashboard')
+            ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertJsonPath('data.totalTransactions', 3)
-            ->assertJsonPath('data.totalMembers', 1)
-            ->assertJsonPath('data.pendingTransactions', 2)
-            ->assertJsonPath('data.totalWeight', 2.5)
-            ->assertJsonPath('data.totalValue', 16250)
-            ->assertJsonPath('data.monthlyWeight', 2.5)
-            ->assertJsonPath('data.monthlyTransactions', 1)
-            ->assertJsonCount(7, 'data.chartWeights')
-            ->assertJsonPath('data.chartPeriod', '7d');
+            ->assertViewHas('totalTransactions', 3)
+            ->assertViewHas('totalMembers', 1)
+            ->assertViewHas('pendingTransactions', 2)
+            ->assertViewHas('totalWeight', 2.5)
+            ->assertViewHas('totalValue', 16250)
+            ->assertViewHas('monthlyWeight', 2.5)
+            ->assertViewHas('monthlyTransactions', 1)
+            ->assertViewHas('chartPeriod', '7d')
+            ->assertViewHas('chartWeights', fn (array $weights): bool => count($weights) === 7)
+            ->assertSee('Rp 16.250');
     }
 
     public function test_admin_navigation_shows_the_server_rendered_pending_request_count(): void
@@ -433,64 +503,61 @@ class EcoBankFlowTest extends TestCase
         }
 
         $this->actingAs($admin)
-            ->getJson('/api/dashboard?period=7d')
+            ->get(route('admin.dashboard', ['period' => '7d']))
             ->assertOk()
-            ->assertJsonCount(7, 'data.chartWeights')
-            ->assertJsonPath('data.chartPeriod', '7d')
-            ->assertJsonPath('data.chartWeights.6.weight', 1.5);
+            ->assertViewHas('chartPeriod', '7d')
+            ->assertViewHas('chartWeights', fn (array $weights): bool => count($weights) === 7 && $weights[6]['weight'] === 1.5);
 
-        $this->getJson('/api/dashboard?period=30d')
+        $this->get(route('admin.dashboard', ['period' => '30d']))
             ->assertOk()
-            ->assertJsonCount(30, 'data.chartWeights')
-            ->assertJsonPath('data.chartPeriod', '30d')
-            ->assertJsonPath('data.chartWeights.21.weight', 2);
+            ->assertViewHas('chartPeriod', '30d')
+            ->assertViewHas('chartWeights', fn (array $weights): bool => count($weights) === 30 && $weights[21]['weight'] === 2.0);
 
-        $this->getJson('/api/dashboard?period=12m')
+        $this->get(route('admin.dashboard', ['period' => '12m']))
             ->assertOk()
-            ->assertJsonCount(12, 'data.chartWeights')
-            ->assertJsonPath('data.chartPeriod', '12m')
-            ->assertJsonPath('data.chartWeights.9.weight', 4)
-            ->assertJsonPath('data.chartWeights.10.weight', 3);
+            ->assertViewHas('chartPeriod', '12m')
+            ->assertViewHas('chartWeights', fn (array $weights): bool => count($weights) === 12
+                && $weights[9]['weight'] === 4.0
+                && $weights[10]['weight'] === 3.0);
 
-        $this->getJson('/api/dashboard?period=invalid')
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('period');
+        $this->from(route('admin.dashboard'))
+            ->get(route('admin.dashboard', ['period' => 'invalid']))
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHasErrors('period');
     }
 
     public function test_login_supports_remember_me_and_existing_password_hash(): void
     {
         $user = $this->makeUser('login@example.test');
 
-        $this->postJson('/api/auth', [
-            'action' => 'login',
+        $this->post(route('login.submit'), [
             'email' => $user->email,
             'password' => 'password123',
-            'remember' => true,
+            'remember' => '1',
         ])
-            ->assertOk()
-            ->assertJsonPath('data.id', $user->id_pengguna)
-            ->assertJsonPath('data.role', 'pengguna');
+            ->assertRedirect(route('user.home'));
 
+        $this->assertAuthenticatedAs($user);
         $this->assertNotNull($user->fresh()->remember_token);
     }
 
     public function test_newly_registered_user_is_signed_in_and_can_open_their_dashboard(): void
     {
-        $this->postJson('/api/auth', [
-            'action' => 'register',
+        $this->post(route('register.submit'), [
             'name' => 'Pengguna Baru',
             'email' => 'new-user@example.test',
             'phone' => '081234567890',
             'district' => 'Batam Kota',
             'password' => 'password123',
+            'password_confirmation' => 'password123',
         ])
-            ->assertCreated()
-            ->assertJsonPath('data.email', 'new-user@example.test')
-            ->assertJsonPath('data.role', 'pengguna');
+            ->assertRedirect(route('user.home'));
 
         $user = User::where('email', 'new-user@example.test')->firstOrFail();
         $this->assertAuthenticatedAs($user);
-        $this->get(route('user.home'))->assertOk();
+        $this->get(route('user.home'))
+            ->assertOk()
+            ->assertSee('Pengguna Baru');
     }
 
     public function test_user_and_admin_can_update_their_own_profile(): void
@@ -499,16 +566,15 @@ class EcoBankFlowTest extends TestCase
             $user = $this->makeUser($role.'-profile@example.test', $role);
 
             $this->actingAs($user)
-                ->putJson('/api/profile', [
+                ->from(route('profile'))
+                ->put(route('profile.update'), [
                     'name' => 'Updated '.$role,
                     'email' => $user->email,
                     'phone' => '081234567891',
                     'district' => 'Nongsa',
                 ])
-                ->assertOk()
-                ->assertJsonPath('data.name', 'Updated '.$role)
-                ->assertJsonPath('data.phone', '081234567891')
-                ->assertJsonPath('data.district', 'Nongsa');
+                ->assertRedirect(route('profile'))
+                ->assertSessionHas('success');
 
             $this->assertDatabaseHas('pengguna', [
                 'id_pengguna' => $user->id_pengguna,
@@ -517,25 +583,29 @@ class EcoBankFlowTest extends TestCase
                 'kecamatan' => 'Nongsa',
             ]);
 
-            $this->putJson('/api/profile', [
-                'name' => 'Updated '.$role,
-                'email' => $user->email,
-                'phone' => '081234567891',
-                'district' => 'Nongsa',
-                'password' => str_repeat('é', 40),
-                'currentPassword' => 'password123',
-            ])
-                ->assertUnprocessable()
-                ->assertJsonValidationErrors('password');
+            $this->from(route('profile'))
+                ->put(route('profile.update'), [
+                    'name' => 'Updated '.$role,
+                    'email' => $user->email,
+                    'phone' => '081234567891',
+                    'district' => 'Nongsa',
+                    'password' => str_repeat('é', 40),
+                    'currentPassword' => 'password123',
+                ])
+                ->assertRedirect(route('profile'))
+                ->assertSessionHasErrors('password');
 
-            $this->putJson('/api/profile', [
-                'name' => 'Updated '.$role,
-                'email' => $user->email,
-                'phone' => '081234567891',
-                'district' => 'Nongsa',
-                'password' => 'new-password-123',
-                'currentPassword' => 'password123',
-            ])->assertOk();
+            $this->from(route('profile'))
+                ->put(route('profile.update'), [
+                    'name' => 'Updated '.$role,
+                    'email' => $user->email,
+                    'phone' => '081234567891',
+                    'district' => 'Nongsa',
+                    'password' => 'new-password-123',
+                    'currentPassword' => 'password123',
+                ])
+                ->assertRedirect(route('profile'))
+                ->assertSessionHas('success');
 
             $this->assertTrue(Hash::check('new-password-123', $user->fresh()->password));
         }
@@ -560,6 +630,7 @@ class EcoBankFlowTest extends TestCase
 
         $this->get(route('profile'))
             ->assertOk()
+            ->assertViewHas('userStats')
             ->assertSee('Informasi pribadi')
             ->assertSee('data-user-profile-rank')
             ->assertDontSee('data-admin-total-transactions');
@@ -568,6 +639,7 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('profile'))
             ->assertOk()
+            ->assertViewHas('adminStats')
             ->assertSee('Informasi akun pengurus')
             ->assertSee('data-admin-total-transactions')
             ->assertDontSee('data-user-profile-rank');
@@ -603,78 +675,98 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($user)
             ->get(route('user.withdrawals'))
             ->assertOk()
+            ->assertViewHas('availableBalance', 130000)
             ->assertSee('Tarik saldo')
             ->assertSee('Saldo tersedia')
+            ->assertSee('Rp 130.000')
             ->assertSee('Riwayat penarikan')
             ->assertDontSee('Rp 2.500');
 
-        $this->postJson(route('api.withdrawals.store'), [
-            'amount' => 4000,
-            'payoutBank' => 'BCA',
-            'accountNumber' => '1234567890',
-            'accountName' => $user->nama,
-        ])->assertUnprocessable();
+        $this->from(route('user.withdrawals'))
+            ->post(route('user.withdrawals.store'), [
+                'amount' => 4000,
+                'payoutBank' => 'BCA',
+                'accountNumber' => '1234567890',
+                'accountName' => $user->nama,
+            ])
+            ->assertRedirect(route('user.withdrawals'))
+            ->assertSessionHasErrors('amount');
 
-        $this->postJson(route('api.withdrawals.store'), [
+        $this->post(route('user.withdrawals.store'), [
             'amount' => 50000,
             'payoutBank' => 'BCA',
             'accountNumber' => '1234567890',
             'accountName' => $user->nama,
-            'saveAccount' => true,
+            'saveAccount' => '1',
         ])
-            ->assertCreated()
-            ->assertJsonPath('data.status', 'pending')
-            ->assertJsonPath('data.accountNumber', '••••••7890')
-            ->assertJsonPath('summary.availableBalance', 80000);
+            ->assertRedirect(route('user.withdrawals'))
+            ->assertSessionHas('success');
 
         $withdrawal = Withdrawal::firstOrFail();
+        $this->assertSame('pending', $withdrawal->status);
         $this->assertSame('1234567890', $withdrawal->nomor_rekening);
         $this->assertNotSame('1234567890', $withdrawal->getRawOriginal('nomor_rekening'));
         $this->assertSame('1234567890', $user->fresh()->nomor_rekening);
         $this->assertSame(80000.0, (float) $user->fresh()->saldo);
 
+        $this->get(route('user.withdrawals'))
+            ->assertOk()
+            ->assertViewHas('availableBalance', 80000)
+            ->assertSee('••••••7890');
+
         $otherUser = $this->makeUser('withdraw-other@example.test');
         $this->actingAs($otherUser)
-            ->getJson(route('api.withdrawals'))
+            ->get(route('user.withdrawals'))
             ->assertOk()
-            ->assertJsonCount(0, 'data')
-            ->assertJsonPath('summary.availableBalance', 0);
-        $this->postJson(route('api.withdrawals.cancel', $withdrawal->id_penarikan))
+            ->assertViewHas('withdrawals', fn ($list): bool => $list->count() === 0)
+            ->assertViewHas('availableBalance', 0);
+
+        $this->post(route('user.withdrawals.cancel', $withdrawal->id_penarikan))
             ->assertNotFound();
 
         $this->actingAs($user)
-            ->postJson(route('api.withdrawals.store'), [
+            ->post(route('user.withdrawals.store'), [
                 'amount' => 80001,
                 'payoutBank' => 'BCA',
                 'accountNumber' => '1234567890',
                 'accountName' => $user->nama,
-            ])->assertUnprocessable();
+            ])
+            ->assertRedirect(route('user.withdrawals'))
+            ->assertSessionHasErrors('amount');
 
         $this->actingAs($user)
-            ->putJson(route('api.withdrawals.update', $withdrawal->id_penarikan), ['action' => 'approve'])
-            ->assertForbidden();
+            ->put(route('admin.withdrawals.update', $withdrawal->id_penarikan), ['action' => 'approve'])
+            ->assertRedirect(route('user.home'));
 
         $this->actingAs($admin)
-            ->get(route('admin.withdrawals'))
+            ->get(route('admin.withdrawals', ['status' => 'pending']))
             ->assertOk()
-            ->assertSee('Semua permintaan');
-        $this->getJson(route('api.withdrawals'))
-            ->assertOk()
-            ->assertJsonPath('data.0.accountNumber', '1234567890');
-        $this->putJson(route('api.withdrawals.update', $withdrawal->id_penarikan), ['action' => 'mark_paid'])
-            ->assertConflict();
+            ->assertSee('Semua permintaan')
+            ->assertSee('1234567890');
 
-        $this->putJson(route('api.withdrawals.update', $withdrawal->id_penarikan), ['action' => 'approve'])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'approved');
+        $this->from(route('admin.withdrawals'))
+            ->put(route('admin.withdrawals.update', $withdrawal->id_penarikan), ['action' => 'mark_paid'])
+            ->assertRedirect(route('admin.withdrawals'))
+            ->assertSessionHasErrors('withdrawal');
 
-        $this->putJson(route('api.withdrawals.update', $withdrawal->id_penarikan), [
-            'action' => 'mark_paid',
-            'reference' => 'TRF-001',
-        ])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'paid')
-            ->assertJsonPath('data.transferReference', 'TRF-001');
+        $this->from(route('admin.withdrawals'))
+            ->put(route('admin.withdrawals.update', $withdrawal->id_penarikan), ['action' => 'approve'])
+            ->assertRedirect(route('admin.withdrawals'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('approved', $withdrawal->fresh()->status);
+
+        $this->from(route('admin.withdrawals'))
+            ->put(route('admin.withdrawals.update', $withdrawal->id_penarikan), [
+                'action' => 'mark_paid',
+                'reference' => 'TRF-001',
+            ])
+            ->assertRedirect(route('admin.withdrawals'))
+            ->assertSessionHas('success');
+
+        $withdrawal->refresh();
+        $this->assertSame('paid', $withdrawal->status);
+        $this->assertSame('TRF-001', $withdrawal->referensi_transfer);
     }
 
     public function test_rejected_or_cancelled_withdrawal_releases_reserved_balance(): void
@@ -684,40 +776,50 @@ class EcoBankFlowTest extends TestCase
         $wasteType = $this->makeWasteType('Kardus', 'Kertas', 3800);
         $this->makeTransaction($user, $wasteType, 5, 19000, 'approved', 'EB-WITHDRAW-RELEASE');
 
-        $this->actingAs($user)->postJson(route('api.withdrawals.store'), [
-            'amount' => 10000,
-            'payoutBank' => 'DANA',
-            'accountNumber' => '081234567890',
-            'accountName' => $user->nama,
-        ])->assertCreated();
+        $this->actingAs($user)
+            ->post(route('user.withdrawals.store'), [
+                'amount' => 10000,
+                'payoutBank' => 'DANA',
+                'accountNumber' => '081234567890',
+                'accountName' => $user->nama,
+            ])
+            ->assertRedirect(route('user.withdrawals'))
+            ->assertSessionHas('success');
         $withdrawal = Withdrawal::firstOrFail();
 
-        $this->postJson(route('api.withdrawals.cancel', $withdrawal->id_penarikan))
-            ->assertOk()
-            ->assertJsonPath('data.status', 'cancelled');
-        $this->getJson(route('api.withdrawals'))
-            ->assertJsonPath('summary.availableBalance', 19000);
+        $this->post(route('user.withdrawals.cancel', $withdrawal->id_penarikan))
+            ->assertRedirect(route('user.withdrawals'))
+            ->assertSessionHas('success');
 
-        $this->postJson(route('api.withdrawals.store'), [
+        $this->assertSame('cancelled', $withdrawal->fresh()->status);
+        $this->get(route('user.withdrawals'))
+            ->assertViewHas('availableBalance', 19000);
+
+        $this->post(route('user.withdrawals.store'), [
             'amount' => 10000,
             'payoutBank' => 'DANA',
             'accountNumber' => '081234567890',
             'accountName' => $user->nama,
-        ])->assertCreated();
+        ])
+            ->assertRedirect(route('user.withdrawals'))
+            ->assertSessionHas('success');
         $secondWithdrawal = Withdrawal::latest('id_penarikan')->firstOrFail();
 
         $this->actingAs($admin)
-            ->putJson(route('api.withdrawals.update', $secondWithdrawal->id_penarikan), [
+            ->put(route('admin.withdrawals.update', $secondWithdrawal->id_penarikan), [
                 'action' => 'reject',
                 'reason' => 'Nama rekening tidak sesuai.',
             ])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'rejected')
-            ->assertJsonPath('data.rejectionReason', 'Nama rekening tidak sesuai.');
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $secondWithdrawal->refresh();
+        $this->assertSame('rejected', $secondWithdrawal->status);
+        $this->assertSame('Nama rekening tidak sesuai.', $secondWithdrawal->alasan_penolakan);
 
         $this->actingAs($user)
-            ->getJson(route('api.withdrawals'))
-            ->assertJsonPath('summary.availableBalance', 19000);
+            ->get(route('user.withdrawals'))
+            ->assertViewHas('availableBalance', 19000);
     }
 
     public function test_admin_member_directory_searches_and_summarizes_member_activity(): void
@@ -755,7 +857,18 @@ class EcoBankFlowTest extends TestCase
             ->assertViewHas('monthSummary.transactionCount', 2)
             ->assertViewHas('monthSummary.pendingCount', 1)
             ->assertViewHas('monthSummary.approvedWeight', 2.5)
-            ->assertViewHas('monthSummary.approvedValue', 16250);
+            ->assertViewHas('monthSummary.approvedValue', 16250)
+            ->assertSee('EB-REPORT-PENDING');
+
+        $this->get(route('admin.transactions', [
+            'month' => now()->format('Y-m'),
+            'q' => 'Lina',
+            'stage' => 'requested',
+            'type' => 'Plastik',
+        ]))
+            ->assertOk()
+            ->assertViewHas('pendingTransactions', fn ($list): bool => $list->count() === 1)
+            ->assertSee('EB-REPORT-PENDING');
 
         $this->get(route('admin.reports', ['month' => now()->format('Y-m')]))
             ->assertRedirect(route('admin.transactions', ['month' => now()->format('Y-m')]));
@@ -850,10 +963,16 @@ class EcoBankFlowTest extends TestCase
 
         $member = User::where('email', 'rank050@example.test')->firstOrFail();
         $this->actingAs($member)
-            ->getJson(route('api.rankings'))
+            ->get(route('user.ranking'))
             ->assertOk()
-            ->assertJsonCount(100, 'data.rankings')
-            ->assertJsonPath('data.currentUser.rank', 51);
+            ->assertViewHas('rankings', fn ($rankings): bool => $rankings->count() === 100)
+            ->assertViewHas('currentUser.rank', 51)
+            ->assertSee('#51');
+
+        $this->get(route('user.home'))
+            ->assertOk()
+            ->assertViewHas('currentUser.rank', 51)
+            ->assertSee('#51');
     }
 
     public function test_admin_promoted_in_db_automatically_gets_pengurus_row_for_transactions(): void
@@ -869,14 +988,17 @@ class EcoBankFlowTest extends TestCase
         $transaction = $this->makeTransaction($member, $wasteType, 0, 0, 'pending', 'EB-FK-TEST', 'requested');
 
         $this->actingAs($promotedAdmin)
-            ->putJson('/api/transactions/'.$transaction->id_transaksi, ['action' => 'start_weighing'])
-            ->assertOk()
-            ->assertJsonPath('data.stage', 'weighing');
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'start_weighing',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
 
         $pengurus = DB::table('pengurus')->where('id_pengguna', $promotedAdmin->id_pengguna)->first();
         $this->assertNotNull($pengurus);
         $this->assertDatabaseHas('transaksi', [
             'id_transaksi' => $transaction->id_transaksi,
+            'tahap_proses' => 'weighing',
             'id_pengurus' => $pengurus->id_pengurus,
         ]);
     }
@@ -884,29 +1006,32 @@ class EcoBankFlowTest extends TestCase
     public function test_auth_endpoint_rate_limits_repeated_login_attempts(): void
     {
         $payload = [
-            'action' => 'login',
             'email' => 'rate-limit@example.test',
             'password' => 'incorrect-password',
         ];
 
         for ($attempt = 0; $attempt < 5; $attempt++) {
-            $this->postJson('/api/auth', $payload)->assertUnauthorized();
+            $this->from(route('login'))
+                ->post(route('login.submit'), $payload)
+                ->assertRedirect(route('login'))
+                ->assertSessionHasErrors('email');
         }
 
-        $this->postJson('/api/auth', $payload)->assertTooManyRequests();
+        $this->post(route('login.submit'), $payload)->assertTooManyRequests();
     }
 
     public function test_auth_endpoint_rate_limits_registration_spam_per_ip(): void
     {
         for ($attempt = 0; $attempt < 10; $attempt++) {
-            $this->postJson('/api/auth', [
-                'action' => 'register',
-                'email' => "rate-limit-{$attempt}@example.test",
-            ])->assertUnprocessable();
+            $this->from(route('login'))
+                ->post(route('register.submit'), [
+                    'email' => "rate-limit-{$attempt}@example.test",
+                ])
+                ->assertRedirect(route('login'))
+                ->assertSessionHasErrors(['name', 'phone', 'district', 'password']);
         }
 
-        $this->postJson('/api/auth', [
-            'action' => 'register',
+        $this->post(route('register.submit'), [
             'email' => 'rate-limit-final@example.test',
         ])->assertTooManyRequests();
     }
@@ -966,20 +1091,50 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($admin)->get(route('admin.prices'))->assertOk()->assertSee('Layanan');
         $this->get(route('admin.ranking'))->assertOk()->assertSee('Peringkat bulan ini');
 
-        $this->putJson('/api/prices/'.$unusedWasteType->id_sampah, [
+        $this->put(route('admin.prices.update', $unusedWasteType->id_sampah), [
             'name' => 'Botol kaca bening',
             'category' => 'Kaca',
             'price' => 2000,
-        ])->assertOk()->assertJsonPath('data.price', 2000);
+        ])
+            ->assertRedirect(route('admin.prices'))
+            ->assertSessionHas('success');
 
-        $this->deleteJson('/api/prices/'.$wasteType->id_sampah)->assertConflict();
-        $this->deleteJson('/api/prices/'.$unusedWasteType->id_sampah)->assertOk();
+        $this->assertDatabaseHas('jenis_sampah', [
+            'id_sampah' => $unusedWasteType->id_sampah,
+            'nama_sampah' => 'Botol kaca bening',
+            'harga_per_kg' => 2000,
+        ]);
+
+        $this->delete(route('admin.prices.destroy', $wasteType->id_sampah))
+            ->assertRedirect(route('admin.prices'))
+            ->assertSessionHasErrors('price');
+
+        $this->delete(route('admin.prices.destroy', $unusedWasteType->id_sampah))
+            ->assertRedirect(route('admin.prices'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('jenis_sampah', [
+            'id_sampah' => $unusedWasteType->id_sampah,
+        ]);
 
         $this->actingAs($member)->get(route('user.home'))->assertOk()->assertSee($member->nama);
-        $this->postJson('/api/auth', ['action' => 'logout'])
-            ->assertOk()
-            ->assertJsonPath('data.loggedOut', true);
+        $this->post(route('logout'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('success');
         $this->assertGuest();
+    }
+
+    public function test_legacy_api_routes_are_removed(): void
+    {
+        $admin = $this->makeUser('no-api-admin@example.test', 'admin');
+
+        $this->actingAs($admin);
+        $this->get('/api/dashboard')->assertNotFound();
+        $this->get('/api/transactions')->assertNotFound();
+        $this->get('/api/prices')->assertNotFound();
+        $this->get('/api/withdrawals')->assertNotFound();
+        $this->get('/api/rankings')->assertNotFound();
+        $this->get('/api/auth/me')->assertNotFound();
     }
 
     private function makeUser(string $email, string $role = 'pengguna', ?string $name = null): User

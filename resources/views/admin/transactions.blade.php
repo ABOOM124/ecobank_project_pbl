@@ -5,6 +5,27 @@
 @section('page-id', 'transactions')
 @section('footer-tagline', 'Mengubah sampah menjadi harapan.')
 
+@php
+    $formatBerat = static fn (float $berat): string => (rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0') . ' kg';
+    $labelTahap = [
+        'requested' => 'Menunggu proses',
+        'pickup_confirmed' => 'Jemput dikonfirmasi',
+        'weighing' => 'Menunggu penimbangan',
+        'completed' => 'Selesai ditimbang',
+        'cancelled' => 'Dibatalkan',
+    ];
+    $labelStatus = static function (array $transaksi) use ($labelTahap): string {
+        if ($transaksi['status'] === 'approved') {
+            return 'Disetujui';
+        }
+        if ($transaksi['status'] === 'cancelled') {
+            return 'Dibatalkan';
+        }
+
+        return 'Pending · ' . ($labelTahap[$transaksi['stage']] ?? 'Menunggu proses');
+    };
+@endphp
+
 @section('content')
     <div class="page-intro">
         <div>
@@ -21,6 +42,15 @@
         <form method="get" action="{{ route('admin.transactions') }}">
             <label for="transaction-report-month">Rekap bulan</label>
             <input id="transaction-report-month" type="month" name="month" value="{{ $reportMonth }}" data-report-month required />
+            @if ($search !== '')
+                <input type="hidden" name="q" value="{{ $search }}" />
+            @endif
+            @if ($stageFilter !== 'all')
+                <input type="hidden" name="stage" value="{{ $stageFilter }}" />
+            @endif
+            @if ($typeFilter !== 'all')
+                <input type="hidden" name="type" value="{{ $typeFilter }}" />
+            @endif
             <button class="button button-secondary" type="submit">Tampilkan</button>
         </form>
         <a class="button button-primary" href="{{ route('admin.reports.export', ['month' => $reportMonth]) }}">
@@ -62,57 +92,160 @@
                     <h2>Setoran masuk</h2>
                     <p>Kelola permintaan setoran dari pengguna</p>
                 </div>
-                <span class="pending-badge"><i></i><span data-pending-label>{{ $pendingTransactionCount }} menunggu</span></span>
+                <span class="pending-badge"><i></i><span data-pending-label>{{ $totalActivePendingCount }} menunggu</span></span>
             </div>
-            <div class="transaction-controls">
+
+            <form class="transaction-controls" method="GET" action="{{ route('admin.transactions') }}">
+                <input type="hidden" name="month" value="{{ $reportMonth }}" />
                 <label class="search-field transaction-search">
                     <span aria-hidden="true">⌕</span>
-                    <input type="search" placeholder="Cari nama atau ID..." aria-label="Cari transaksi" data-transaction-search />
+                    <input type="search" name="q" value="{{ $search }}"
+                        placeholder="Cari nama atau ID..." aria-label="Cari transaksi" data-transaction-search />
                 </label>
                 <label class="filter-select">
                     <span class="sr-only">Filter tahap proses</span>
-                    <select data-stage-filter>
-                        <option value="all">Semua tahap aktif</option>
-                        <option value="requested">Permintaan baru</option>
-                        <option value="pickup_confirmed">Jemput dikonfirmasi</option>
-                        <option value="weighing">Menunggu penimbangan</option>
+                    <select name="stage" onchange="this.form.submit()" data-stage-filter>
+                        <option value="all" @selected($stageFilter === 'all')>Semua tahap aktif</option>
+                        <option value="requested" @selected($stageFilter === 'requested')>Permintaan baru</option>
+                        <option value="pickup_confirmed" @selected($stageFilter === 'pickup_confirmed')>Jemput dikonfirmasi</option>
+                        <option value="weighing" @selected($stageFilter === 'weighing')>Menunggu penimbangan</option>
                     </select>
                 </label>
                 <label class="filter-select">
                     <span class="sr-only">Filter jenis sampah</span>
-                    <select data-type-filter>
-                        <option value="all">Semua sampah</option>
+                    <select name="type" onchange="this.form.submit()" data-type-filter>
+                        <option value="all" @selected($typeFilter === 'all')>Semua sampah</option>
                         @foreach (config('ecobank.kategori_sampah') as $kategori)
-                            <option value="{{ $kategori }}">{{ $kategori }}</option>
+                            <option value="{{ $kategori }}" @selected($typeFilter === $kategori)>{{ $kategori }}</option>
                         @endforeach
                     </select>
                 </label>
-            </div>
-            <p class="inline-notice transaction-feedback" data-transaction-feedback role="status" aria-live="polite" hidden></p>
-            <div class="table-scroll">
-                <table class="transaction-table">
-                    <thead>
-                        <tr>
-                            <th>Pengguna</th>
-                            <th>Jenis sampah</th>
-                            <th>Metode</th>
-                            <th>Berat</th>
-                            <th>Nilai setoran</th>
-                            <th>Tanggal</th>
-                            <th>Status</th>
-                            <th>Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody data-transaction-rows></tbody>
-                </table>
-            </div>
-            <div class="empty-state" data-transactions-empty hidden>
-                <span>♻</span>
-                <h3>Tidak ada setoran yang menunggu</h3>
-                <p>Setoran yang selesai atau dibatalkan bisa dilihat di Riwayat.</p>
-            </div>
+                <button class="button button-secondary filter-submit-btn" type="submit">Cari</button>
+                @if ($search !== '' || $stageFilter !== 'all' || $typeFilter !== 'all')
+                    <a class="button button-secondary filter-submit-btn"
+                        href="{{ route('admin.transactions', ['month' => $reportMonth]) }}">Reset</a>
+                @endif
+            </form>
+
+            @if (session('success'))
+                <p class="inline-notice transaction-feedback" data-transaction-feedback role="status" aria-live="polite">
+                    {{ session('success') }}
+                </p>
+            @elseif ($errors->any())
+                <p class="inline-notice is-error transaction-feedback" data-transaction-feedback role="status" aria-live="polite">
+                    {{ $errors->first() }}
+                </p>
+            @endif
+
+            @if ($pendingTransactions->isNotEmpty())
+                <div class="table-scroll">
+                    <table class="transaction-table">
+                        <thead>
+                            <tr>
+                                <th>Pengguna</th>
+                                <th>Jenis sampah</th>
+                                <th>Metode</th>
+                                <th>Berat</th>
+                                <th>Nilai setoran</th>
+                                <th>Tanggal</th>
+                                <th>Status</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody data-transaction-rows>
+                            @foreach ($pendingTransactions as $transaksi)
+                                @php
+                                    if ($transaksi['stage'] === 'weighing') {
+                                        $nextAction = 'finalize_weighing';
+                                        $nextLabel = 'Konfirmasi berat';
+                                    } elseif ($transaksi['deliveryMethod'] === 'pickup' && $transaksi['stage'] === 'requested') {
+                                        $nextAction = 'confirm_pickup';
+                                        $nextLabel = 'Konfirmasi jemput';
+                                    } else {
+                                        $nextAction = 'start_weighing';
+                                        $nextLabel = 'Mulai timbang';
+                                    }
+
+                                    $teksBerat = $transaksi['weight'] > 0 ? $formatBerat($transaksi['weight']) : 'Belum ditimbang';
+                                    $teksNilai = $transaksi['weight'] > 0
+                                        ? 'Estimasi Rp ' . number_format($transaksi['value'], 0, ',', '.')
+                                        : 'Menunggu timbang';
+                                    $itemsJson = json_encode($transaksi['items'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP);
+                                @endphp
+                                <tr>
+                                    <td>
+                                        <div class="user-cell">
+                                            <span class="user-avatar">{{ $transaksi['avatar'] }}</span>
+                                            <span>{{ $transaksi['name'] }}<small>{{ $transaksi['id'] }}</small></span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <button class="table-action view-waste-types" type="button"
+                                            data-view-waste-types
+                                            data-waste-types-summary="{{ $transaksi['name'] }} · {{ count($transaksi['items']) }} jenis sampah"
+                                            data-waste-types-status="{{ $transaksi['status'] }}"
+                                            data-waste-types-items="{{ $itemsJson }}">
+                                            Lihat jenis sampah
+                                        </button>
+                                    </td>
+                                    <td class="transaction-service-cell">
+                                        @if ($transaksi['deliveryMethod'] === 'pickup')
+                                            <strong>Jemput</strong>
+                                            <small>{{ $transaksi['pickupAddress'] ?: 'Alamat belum diisi' }}</small>
+                                            <small>{{ $transaksi['userPhone'] ?: ($transaksi['userDistrict'] ?: '') }}</small>
+                                        @else
+                                            <strong>Antar mandiri</strong>
+                                        @endif
+                                    </td>
+                                    <td>{{ $teksBerat }}</td>
+                                    <td>{{ $teksNilai }}</td>
+                                    <td>{{ $transaksi['date'] }}</td>
+                                    <td>
+                                        <span class="status-tag {{ $transaksi['status'] }}">{{ $labelStatus($transaksi) }}</span>
+                                    </td>
+                                    <td>
+                                        <div class="table-actions">
+                                            @if ($nextAction === 'finalize_weighing')
+                                                <button class="table-action" type="button"
+                                                    data-open-weigh
+                                                    data-action-url="{{ route('admin.transactions.update', $transaksi['dbId']) }}"
+                                                    data-weigh-summary="{{ $transaksi['name'] }} · timbang setiap jenis sampah secara terpisah."
+                                                    data-weigh-items="{{ $itemsJson }}">
+                                                    {{ $nextLabel }}
+                                                </button>
+                                            @else
+                                                <form method="POST" action="{{ route('admin.transactions.update', $transaksi['dbId']) }}">
+                                                    @csrf
+                                                    @method('PUT')
+                                                    <input type="hidden" name="action" value="{{ $nextAction }}" />
+                                                    <button class="table-action" type="submit">{{ $nextLabel }}</button>
+                                                </form>
+                                            @endif
+                                            <button class="table-action cancel" type="button"
+                                                data-open-cancel
+                                                data-action-url="{{ route('admin.transactions.update', $transaksi['dbId']) }}"
+                                                data-confirm-copy="Setoran {{ $transaksi['name'] }} ({{ $transaksi['code'] }}) akan dibatalkan.">
+                                                Batalkan
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="empty-state" data-transactions-empty>
+                    <span>♻</span>
+                    <h3>Tidak ada setoran yang menunggu</h3>
+                    <p>Setoran yang selesai atau dibatalkan bisa dilihat di Riwayat.</p>
+                </div>
+            @endif
+
             <div class="table-footer">
-                <span data-transaction-count>Memuat transaksi...</span>
+                <span data-transaction-count>
+                    Menampilkan {{ $pendingTransactions->count() }} dari {{ $totalActivePendingCount }} setoran yang belum selesai
+                </span>
                 <span class="pagination-label">EcoBank · Setoran sampah</span>
             </div>
         </article>
@@ -126,29 +259,56 @@
             </div>
         </div>
         <div class="recent-list" data-recent-transactions>
-            <p class="inline-notice">Memuat aktivitas...</p>
+            @forelse ($recentTransactions as $transaksi)
+                @php
+                    $disetujui = $transaksi['status'] === 'approved';
+                    $teksBerat = $transaksi['weight'] > 0 ? $formatBerat($transaksi['weight']) : 'Belum ditimbang';
+                @endphp
+                <div class="recent-row">
+                    <span class="recent-icon">♻</span>
+                    <strong>{{ $transaksi['detail'] }}</strong>
+                    <small>{{ $transaksi['name'] }} · {{ $teksBerat }}</small>
+                    <time>{{ $transaksi['date'] }}</time>
+                    @if ($disetujui)
+                        <b class="amount-positive">+ Rp {{ number_format($transaksi['value'], 0, ',', '.') }}</b>
+                    @else
+                        <b>{{ $labelStatus($transaksi) }}</b>
+                    @endif
+                </div>
+            @empty
+                <p class="inline-notice">
+                    {{ $hasAnyTransactions ? 'Tidak ada transaksi pada bulan yang dipilih.' : 'Belum ada transaksi tercatat.' }}
+                </p>
+            @endforelse
         </div>
     </section>
 @endsection
 
 @push('modals')
-    <dialog class="confirm-dialog" data-confirm-dialog>
-        <span class="confirm-icon" data-confirm-icon>×</span>
-        <h2 data-confirm-title>Batalkan setoran?</h2>
-        <p data-confirm-copy></p>
-        <div class="dialog-actions">
-            <button class="button button-secondary" type="button" data-confirm-cancel>Kembali</button>
-            <button class="button button-cancel" type="button" data-confirm-accept>Ya, batalkan</button>
-        </div>
+    <dialog class="confirm-dialog" data-confirm-dialog aria-labelledby="confirm-cancel-title">
+        <form method="POST" action="" data-confirm-form>
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="action" value="cancel" />
+            <span class="confirm-icon" data-confirm-icon>×</span>
+            <h2 id="confirm-cancel-title" data-confirm-title>Batalkan setoran?</h2>
+            <p data-confirm-copy></p>
+            <div class="dialog-actions">
+                <button class="button button-secondary" type="button" data-confirm-cancel>Kembali</button>
+                <button class="button button-cancel" type="submit">Ya, batalkan</button>
+            </div>
+        </form>
     </dialog>
 
     <dialog class="confirm-dialog weigh-dialog" data-weigh-dialog aria-labelledby="weigh-dialog-title">
-        <form data-weigh-form>
+        <form method="POST" action="" data-weigh-form>
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="action" value="finalize_weighing" />
             <span class="confirm-icon">⚖</span>
             <h2 id="weigh-dialog-title">Konfirmasi hasil timbang</h2>
             <p data-weigh-summary>Masukkan berat aktual untuk setiap jenis sampah.</p>
             <div class="weigh-items" data-weigh-items></div>
-            <p class="weigh-feedback" data-weigh-feedback role="status" aria-live="polite"></p>
             <div class="dialog-actions">
                 <button class="button button-secondary" type="button" data-weigh-cancel>Kembali</button>
                 <button class="button button-primary" type="submit">Simpan berat &amp; masukkan saldo</button>

@@ -1,12 +1,11 @@
 /**
- * Skrip halaman autentikasi (Masuk & Daftar).
- * Mengatur perpindahan mode form login/register, validasi konfirmasi password,
- * pengiriman kredensial ke POST /api/auth, dan redirect sesuai peran akun.
+ * Interaksi UI ringan halaman autentikasi (Masuk & Daftar).
+ * Mengatur perpindahan tab form login/register, validasi kecocokan konfirmasi password,
+ * dan pesan bantuan lupa password tanpa memanggil API.
  */
 (() => {
     "use strict";
 
-    const { apiRequest, url } = window.EcoBank;
     const shell = document.querySelector("[data-auth-shell]");
     if (!shell) return;
 
@@ -17,23 +16,6 @@
     const feedback = document.querySelector("[data-auth-feedback]");
     const switchCopy = document.querySelector("[data-auth-switch-copy]");
 
-    // Mengarahkan pengguna ke dashboard admin atau beranda anggota setelah autentikasi berhasil.
-    const arahkanSesuaiPeran = (user) => {
-        window.location.assign(
-            user.role === "admin" ? url("/admin/dashboard") : url("/beranda"),
-        );
-    };
-
-    // Menampilkan pesan error jaringan atau pesan error validasi dari server.
-    const tampilkanError = (error) => {
-        feedback.classList.remove("is-success");
-        feedback.textContent =
-            error instanceof TypeError
-                ? "Tidak dapat mengakses server EcoBank. Periksa koneksi server dan database."
-                : error.message;
-    };
-
-    // Mengganti tampilan antara mode "login" dan "register" tanpa memuat ulang halaman.
     const aturMode = (mode) => {
         const modeDaftar = mode === "register";
         shell.dataset.mode = mode;
@@ -55,91 +37,32 @@
         feedback.textContent = "";
         feedback.classList.remove("is-success");
         document.title = `${modeDaftar ? "Daftar" : "Masuk"} — EcoBank`;
-        (modeDaftar ? registerForm : loginForm).querySelector("input")?.focus();
+        (modeDaftar ? registerForm : loginForm)
+            .querySelector('input:not([type="hidden"])')
+            ?.focus();
     };
 
-    // Tombol ganti mode antara Masuk dan Daftar.
     document.querySelectorAll("[data-auth-switch]").forEach((button) => {
         button.addEventListener("click", () => aturMode(button.dataset.authSwitch));
     });
 
-    // Handler submit form login.
-    loginForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        feedback.classList.remove("is-success");
-        feedback.textContent = "";
-
-        const tombolSubmit = loginForm.querySelector('[type="submit"]');
-        tombolSubmit.disabled = true;
-        tombolSubmit.textContent = "Memeriksa...";
-
-        try {
-            const hasil = await apiRequest("/api/auth", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    action: "login",
-                    email: loginForm.elements.email.value.trim(),
-                    password: loginForm.elements.password.value,
-                    remember: Boolean(loginForm.elements.remember?.checked),
-                }),
-            });
-            arahkanSesuaiPeran(hasil.data);
-        } catch (error) {
-            tampilkanError(error);
-        } finally {
-            tombolSubmit.disabled = false;
-            tombolSubmit.textContent = "Masuk ke EcoBank";
-        }
-    });
-
-    // Handler submit form pendaftaran akun baru (termasuk validasi kecocokan password).
-    registerForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        feedback.classList.remove("is-success");
-        feedback.textContent = "";
-
-        const password = registerForm.elements.password.value;
-        const konfirmasi = registerForm.elements.confirmPassword.value;
+    registerForm?.addEventListener("submit", (event) => {
+        const password = registerForm.elements.password?.value ?? "";
+        const konfirmasi = registerForm.elements.password_confirmation?.value ?? "";
         if (password !== konfirmasi) {
-            registerForm.elements.confirmPassword.setCustomValidity("Password belum sama.");
+            event.preventDefault();
+            registerForm.elements.password_confirmation.setCustomValidity("Password belum sama.");
             registerForm.reportValidity();
-            registerForm.elements.confirmPassword.addEventListener(
+            registerForm.elements.password_confirmation.addEventListener(
                 "input",
-                () => registerForm.elements.confirmPassword.setCustomValidity(""),
+                () => registerForm.elements.password_confirmation.setCustomValidity(""),
                 { once: true },
             );
-            return;
-        }
-
-        const tombolSubmit = registerForm.querySelector('[type="submit"]');
-        tombolSubmit.disabled = true;
-        tombolSubmit.textContent = "Mendaftarkan...";
-
-        try {
-            const hasil = await apiRequest("/api/auth", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    action: "register",
-                    name: registerForm.elements.name.value.trim(),
-                    email: registerForm.elements.email.value.trim(),
-                    phone: registerForm.elements.phone.value.trim(),
-                    district: registerForm.elements.district.value,
-                    password,
-                }),
-            });
-            arahkanSesuaiPeran(hasil.data);
-        } catch (error) {
-            tampilkanError(error);
-        } finally {
-            tombolSubmit.disabled = false;
-            tombolSubmit.textContent = "Daftar ke EcoBank";
         }
     });
 
-    // Informasi saat pengguna menekan tautan "Lupa password".
     document.querySelector("[data-forgot-password]")?.addEventListener("click", () => {
+        feedback.classList.remove("is-success");
         feedback.textContent =
             "Pemulihan password belum tersedia. Silakan hubungi pengelola EcoBank.";
     });
