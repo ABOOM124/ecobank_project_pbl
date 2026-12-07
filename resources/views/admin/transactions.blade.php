@@ -1,3 +1,4 @@
+{{-- Halaman Antrian Transaksi & Rekap Bulanan Admin (LaporanController@antrianTransaksi). --}}
 @extends('layouts.app')
 
 @section('title', 'Transaksi — EcoBank')
@@ -6,7 +7,6 @@
 @section('footer-tagline', 'Mengubah sampah menjadi harapan.')
 
 @php
-    $formatBerat = static fn (float $berat): string => (rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0') . ' kg';
     $labelTahap = [
         'requested' => 'Menunggu proses',
         'pickup_confirmed' => 'Jemput dikonfirmasi',
@@ -95,6 +95,7 @@
                 <span class="pending-badge"><i></i><span data-pending-label>{{ $totalAntrianAktif }} menunggu</span></span>
             </div>
 
+            {{-- Filter pencarian, tahap proses, dan kategori sampah dikirim via GET. --}}
             <form class="transaction-controls" method="GET" action="{{ route('admin.transactions') }}">
                 <input type="hidden" name="month" value="{{ $bulanLaporan }}" />
                 <label class="search-field transaction-search">
@@ -166,7 +167,7 @@
                                         $labelAksiBerikutnya = 'Mulai timbang';
                                     }
 
-                                    $teksBerat = $transaksi['berat'] > 0 ? $formatBerat($transaksi['berat']) : 'Belum ditimbang';
+                                    $teksBerat = $transaksi['berat'] > 0 ? \App\Support\FormatAngka::beratKg($transaksi['berat']) : 'Belum ditimbang';
                                     $teksNilai = $transaksi['berat'] > 0
                                         ? 'Estimasi Rp ' . number_format($transaksi['nilai'], 0, ',', '.')
                                         : 'Menunggu timbang';
@@ -262,7 +263,7 @@
             @forelse ($transaksiTerbaru as $transaksi)
                 @php
                     $disetujui = $transaksi['status'] === 'approved';
-                    $teksBerat = $transaksi['berat'] > 0 ? $formatBerat($transaksi['berat']) : 'Belum ditimbang';
+                    $teksBerat = $transaksi['berat'] > 0 ? \App\Support\FormatAngka::beratKg($transaksi['berat']) : 'Belum ditimbang';
                 @endphp
                 <div class="recent-row">
                     <span class="recent-icon">♻</span>
@@ -285,6 +286,7 @@
 @endsection
 
 @push('modals')
+    {{-- Modal pembatalan, modal input berat aktual (minimal 1 kg per jenis), dan modal rincian item. --}}
     <dialog class="confirm-dialog" data-confirm-dialog aria-labelledby="confirm-cancel-title">
         <form method="POST" action="" data-confirm-form>
             @csrf

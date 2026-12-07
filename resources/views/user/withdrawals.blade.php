@@ -1,3 +1,4 @@
+{{-- Halaman Penarikan Saldo anggota (PenarikanController@halamanAnggota): transfer bank, e-wallet, atau tunai (Cash). --}}
 @extends('layouts.app')
 
 @section('title', 'Tarik saldo — EcoBank')
@@ -13,6 +14,7 @@
     $namaDipilih = old('accountName', $rekeningTersimpan['namaRekening'] ?? auth()->user()->nama);
     $nominalDipilih = max(0, (int) old('amount', 0));
     $bisaTarik = $saldoTersedia >= $minimalPenarikan;
+    $lokasiBank = config('ecobank.lokasi_bank_sampah');
     $labelStatusTransfer = [
         'pending' => 'Menunggu pemeriksaan',
         'approved' => 'Disetujui · menunggu transfer',
@@ -117,11 +119,15 @@
                     <small class="field-error-inline">{{ $message }}</small>
                 @enderror
 
+                {{-- Kotak lokasi pengambilan tunai tampil hanya saat metode Cash dipilih; input rekening ikut disembunyikan. --}}
                 <div class="withdrawal-cash-info" data-withdrawal-cash-info @if (! $adalahTunaiDipilih) hidden @endif>
                     <span aria-hidden="true">💵</span>
                     <p>
-                        <strong>Ambil tunai di Bank Sampah</strong>
-                        <small>Tidak perlu nomor rekening. Setelah permintaan disetujui admin, kamu bisa mengambil uang tunai langsung di lokasi Bank Sampah dengan menyebutkan kode penarikan dan nama penerima.</small>
+                        <strong>Ambil tunai di {{ $lokasiBank['nama'] }}</strong>
+                        <small>Tidak perlu nomor rekening. Setelah permintaan disetujui admin, ambil uang tunai langsung di <strong>{{ $lokasiBank['alamat'] }}</strong> ({{ $lokasiBank['jam_operasional'] }}) dengan menyebutkan kode penarikan dan nama penerima.</small>
+                        <a class="location-maps-link" href="{{ $lokasiBank['maps_url'] }}" target="_blank" rel="noopener noreferrer">
+                            Buka lokasi di Google Maps <span aria-hidden="true">↗</span>
+                        </a>
                     </p>
                 </div>
 
@@ -221,6 +227,7 @@
         </aside>
     </div>
 
+    {{-- Daftar riwayat pengajuan penarikan; nomor rekening otomatis dimasking dari Controller. --}}
     <section class="panel withdrawal-history" aria-labelledby="withdrawal-history-title">
         <div class="panel-heading">
             <div>

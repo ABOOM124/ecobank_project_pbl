@@ -1,3 +1,4 @@
+{{-- Halaman beranda anggota (BerandaAnggotaController@index): saldo tersedia dan 3 panduan setor sampah. --}}
 @extends('layouts.app')
 
 @section('title', 'Beranda — EcoBank')
@@ -5,10 +6,6 @@
 @section('body-class', 'app-page user-home-page')
 @section('page-id', 'user-home')
 @section('main-class', 'app-main user-home-main')
-
-@push('head')
-    <link rel="preconnect" href="https://images.unsplash.com" />
-@endpush
 
 @section('content')
     <div class="user-welcome" id="beranda">
@@ -40,7 +37,7 @@
     <section class="user-summary" aria-label="Setoran dan saldo">
         <article class="deposit-prompt">
             <div class="deposit-image">
-                <img src="https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=500&q=85"
+                <img src="{{ asset('images/setor-daur-ulang.jpg') }}"
                     alt="Sampah daur ulang yang siap disetorkan" loading="lazy" />
             </div>
             <div class="deposit-copy">
@@ -66,6 +63,7 @@
         </article>
     </section>
 
+    {{-- Section 3 kartu panduan persiapan setor sampah (Botol Plastik, Botol Kaca, Kertas & Koran). --}}
     <section class="user-deposit-guides" aria-labelledby="deposit-guides-title">
         <div class="deposit-guides-heading">
             <div>
@@ -111,7 +109,7 @@
                 </p>
             </details>
         </div>
-        <img src="https://images.unsplash.com/photo-1611284446314-60a58ac0deb9?auto=format&fit=crop&w=1000&q=85"
+        <img src="{{ asset('images/banner-daur-ulang.jpg') }}"
             alt="Berbagai material yang siap untuk didaur ulang" loading="lazy" />
     </article>
 @endsection

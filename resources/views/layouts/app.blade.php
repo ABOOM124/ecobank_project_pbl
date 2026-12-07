@@ -1,3 +1,4 @@
+{{-- Layout utama halaman terautentikasi (navbar sesuai peran, konten halaman, dan modal keluar). --}}
 <!doctype html>
 <html lang="id">
 
@@ -26,6 +27,7 @@
         <a class="brand" href="{{ $berandaUrl }}">EcoBank<span>.</span></a>
         <button class="menu-toggle" type="button" aria-label="Buka navigasi" aria-expanded="false">☰</button>
 
+        {{-- Menu navigasi disesuaikan dengan peran akun yang sedang login (admin atau anggota). --}}
         <nav class="app-nav" aria-label="Navigasi utama">
             @if ($adalahAdmin)
                 <a class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">Beranda</a>
@@ -65,6 +67,7 @@
 
     @stack('modals')
 
+    {{-- Dialog konfirmasi logout menggunakan form POST standar ke route `logout`. --}}
     <dialog class="confirm-dialog logout-confirm-dialog" data-logout-dialog aria-labelledby="logout-confirm-title">
         <span class="confirm-icon danger" aria-hidden="true">!</span>
         <h2 id="logout-confirm-title">Yakin ingin keluar?</h2>

@@ -2253,7 +2253,7 @@ button {
     overflow: hidden;
     margin: 0 auto 16px;
     border-radius: 20px;
-    background: #244936 url("https://images.unsplash.com/photo-1611284446314-60a58ac0deb9?auto=format&fit=crop&w=1700&q=85") center 50% / cover no-repeat;
+    background: #244936 url("images/banner-daur-ulang.jpg") center 50% / cover no-repeat;
     color: white;
 }
 
@@ -6605,4 +6605,84 @@ button:active,
     margin-top: 10px;
     display: flex;
     justify-content: center;
+}
+
+
+/* Kotak info lokasi Bank Sampah untuk antar mandiri & penarikan tunai */
+.self-delivery-info {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border: 1px solid #cfe7d7;
+    border-radius: 11px;
+    padding: 12px 14px;
+    background: #eef8f1;
+    color: #15573c;
+    text-align: left;
+}
+
+.self-delivery-info > span {
+    font-size: 16px;
+    line-height: 1.2;
+    color: var(--green);
+}
+
+.self-delivery-info > div {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.self-delivery-info strong {
+    color: var(--green);
+    font-size: 12px;
+}
+
+.self-delivery-info p {
+    margin: 0;
+    color: #264f3e;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.self-delivery-info small {
+    color: #466e5c;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.self-delivery-info-compact {
+    margin: 2px 0 8px;
+    padding: 10px 12px;
+}
+
+.self-delivery-info[hidden] {
+    display: none !important;
+}
+
+.location-maps-link {
+    display: inline-flex;
+    width: max-content;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.location-maps-link:hover {
+    color: #09604d;
+}
+
+@media (max-width: 640px) {
+    .map-label {
+        left: 14px;
+        right: 14px;
+        font-size: 10px;
+        line-height: 1.35;
+    }
 }

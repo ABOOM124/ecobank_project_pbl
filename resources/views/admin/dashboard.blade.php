@@ -1,3 +1,4 @@
+{{-- Dashboard utama pengurus/admin (TransaksiController@dashboard): statistik, grafik periode, dan aktivitas terbaru. --}}
 @extends('layouts.app')
 
 @section('title', 'Beranda — EcoBank')
@@ -6,8 +7,6 @@
 @section('footer-tagline', 'Mengubah sampah menjadi harapan.')
 
 @php
-    $formatBeratAngka = static fn (float $berat): string => rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0';
-    $formatBerat = static fn (float $berat): string => $formatBeratAngka($berat) . ' kg';
     $deskripsiPeriode = [
         '7d' => 'Berat setoran yang disetujui dalam 7 hari terakhir',
         '30d' => 'Berat setoran yang disetujui dalam 30 hari terakhir',
@@ -56,11 +55,12 @@
         <article class="stat-card">
             <span class="stat-icon stat-icon-yellow">☀</span>
             <p>Setoran bulan ini</p>
-            <strong data-month-weight>{{ $formatBerat($beratBulanIni) }}</strong>
+            <strong data-month-weight>{{ \App\Support\FormatAngka::beratKg($beratBulanIni) }}</strong>
             <small><span data-month-transactions>{{ number_format($transaksiBulanIni, 0, ',', '.') }}</span> transaksi disetujui</small>
         </article>
     </section>
 
+    {{-- Grafik batang berat disetujui dengan filter periode via form GET (7d / 30d / 12m). --}}
     <section class="dashboard-grid">
         <article class="panel activity-panel">
             <div class="panel-heading">
@@ -86,7 +86,7 @@
                             @php
                                 $berat = (float) ($titik['berat'] ?? 0);
                                 $tinggiPersen = $berat > 0 ? max(($berat / $beratGrafikTertinggi) * 100, 8) : 0;
-                                $judulBatang = ($titik['tanggal'] ?? $titik['label']) . ': ' . $formatBerat($berat);
+                                $judulBatang = ($titik['tanggal'] ?? $titik['label']) . ': ' . \App\Support\FormatAngka::beratKg($berat);
                             @endphp
                             <div class="chart-column">
                                 <span class="{{ $berat == 0.0 ? 'bar-empty' : '' }}"
@@ -106,7 +106,7 @@
             <p class="eyebrow">Dampak yang kamu buat</p>
             <h2>Dampak dari setoran disetujui.</h2>
             <p>Total berat sampah yang berhasil diproses oleh bank sampah.</p>
-            <strong data-total-weight>{{ $formatBeratAngka($totalBerat) }} <span>kg</span></strong>
+            <strong data-total-weight>{{ \App\Support\FormatAngka::berat($totalBerat) }} <span>kg</span></strong>
             <small>total sampah terkumpul</small>
             <small>Data dihitung dari setoran disetujui.</small>
         </article>
@@ -126,7 +126,7 @@
             @forelse ($transaksiTerbaru as $transaksi)
                 @php
                     $disetujui = $transaksi['status'] === 'approved';
-                    $teksBerat = $transaksi['berat'] > 0 ? $formatBerat($transaksi['berat']) : 'Belum ditimbang';
+                    $teksBerat = $transaksi['berat'] > 0 ? \App\Support\FormatAngka::beratKg($transaksi['berat']) : 'Belum ditimbang';
                     $statusTeks = $transaksi['status'] === 'approved'
                         ? 'Disetujui'
                         : ($transaksi['status'] === 'cancelled'

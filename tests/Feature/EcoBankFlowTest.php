@@ -1375,6 +1375,34 @@ class EcoBankFlowTest extends TestCase
         $this->assertGreaterThan(0, WasteType::count());
     }
 
+    public function test_centralized_bank_sampah_location_is_shown_on_deposit_withdrawal_and_home_pages(): void
+    {
+        $lokasi = config('ecobank.lokasi_bank_sampah');
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee($lokasi['nama'])
+            ->assertSee($lokasi['alamat'])
+            ->assertSee($lokasi['jam_operasional']);
+
+        $user = $this->makeUser('location-member@example.test');
+        $this->actingAs($user)
+            ->get(route('user.deposit'))
+            ->assertOk()
+            ->assertSee($lokasi['nama'])
+            ->assertSee($lokasi['alamat'])
+            ->assertSee($lokasi['jam_operasional'])
+            ->assertSee($lokasi['telepon'])
+            ->assertSee($lokasi['maps_url'], false);
+
+        $this->get(route('user.withdrawals'))
+            ->assertOk()
+            ->assertSee($lokasi['nama'])
+            ->assertSee($lokasi['alamat'])
+            ->assertSee($lokasi['jam_operasional'])
+            ->assertSee($lokasi['maps_url'], false);
+    }
+
     private function makeUser(string $email, string $role = 'pengguna', ?string $name = null): User
     {
         return User::create([

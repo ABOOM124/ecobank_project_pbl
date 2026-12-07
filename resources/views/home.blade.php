@@ -1,3 +1,4 @@
+{{-- Halaman depan publik EcoBank (BerandaPublikController@index) dengan statistik dan lokasi layanan. --}}
 <!doctype html>
 <html lang="id">
 
@@ -11,7 +12,6 @@
     <title>EcoBank — Kelola Sampah, Jaga Lingkungan</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://images.unsplash.com" />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="{{ asset('style.css') }}" />
 </head>
@@ -108,16 +108,14 @@
                     Terhubung dengan komunitas dan titik bank sampah di sekitar Anda.
                 </p>
             </div>
-            @php
-                $formatBeratPublik = static fn (float $berat): string => (rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0') . ' kg';
-            @endphp
+            {{-- Statistik dampak nyata dari database dan kartu lokasi resmi Bank Sampah. --}}
             <div class="impact-grid">
                 <div class="impact-stat">
                     <strong>{{ number_format($statistikPublik['jumlahPengguna'], 0, ',', '.') }}</strong>
                     <span>Pengguna aktif</span>
                 </div>
                 <div class="impact-stat">
-                    <strong>{{ $formatBeratPublik($statistikPublik['beratBulanIni']) }}</strong>
+                    <strong>{{ \App\Support\FormatAngka::beratKg($statistikPublik['beratBulanIni']) }}</strong>
                     <span>Sampah terkumpul bulan ini</span>
                 </div>
                 <div class="impact-stat">
@@ -125,14 +123,20 @@
                     <span>Transaksi minggu ini</span>
                 </div>
             </div>
-            <div class="map-card" role="img" aria-label="Ilustrasi peta titik layanan bank sampah">
+            @php
+                $lokasiBank = config('ecobank.lokasi_bank_sampah');
+            @endphp
+            <div class="map-card" role="img" aria-label="Ilustrasi peta titik layanan {{ $lokasiBank['nama'] }}">
                 <span class="map-road road-one"></span>
                 <span class="map-road road-two"></span>
                 <span class="map-road road-three"></span>
                 <span class="map-pin pin-one">♻</span>
                 <span class="map-pin pin-two">♻</span>
                 <span class="map-pin pin-three">♻</span>
-                <div class="map-label"><span class="status-dot"></span> Titik layanan EcoBank terdekat</div>
+                <div class="map-label">
+                    <span class="status-dot"></span>
+                    <span>{{ $lokasiBank['nama'] }} · {{ $lokasiBank['alamat'] }} ({{ $lokasiBank['jam_operasional'] }})</span>
+                </div>
             </div>
         </section>
     </main>

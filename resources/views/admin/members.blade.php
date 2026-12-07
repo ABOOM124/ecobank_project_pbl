@@ -1,3 +1,4 @@
+{{-- Halaman Direktori Anggota Admin (AnggotaController@index) dengan pencarian dan pagination. --}}
 @extends('layouts.app')
 
 @section('title', 'Anggota — EcoBank')
@@ -18,6 +19,7 @@
         </a>
     </div>
 
+    {{-- Tabel ringkasan aktivitas transaksi dan total setoran disetujui per anggota. --}}
     <section class="panel directory-panel" aria-label="Direktori anggota">
         <form class="directory-toolbar" method="get" action="{{ route('admin.members') }}">
             <label class="search-field directory-search">

@@ -1,6 +1,8 @@
+{{-- Partial modal bersama halaman Setor Sampah & Riwayat Anggota: edit setoran dan rincian jenis sampah. --}}
 @php
     $adaGalatEdit = old('_edit_action') && $errors->any();
     $metodeEdit = old('deliveryMethod', 'self_delivery');
+    $lokasiBank = config('ecobank.lokasi_bank_sampah');
 @endphp
 
 <dialog class="confirm-dialog weigh-dialog user-edit-dialog" data-user-edit-dialog
@@ -34,6 +36,15 @@
                 <span><strong>Minta dijemput</strong></span>
             </label>
         </fieldset>
+        <div class="self-delivery-info self-delivery-info-compact" data-user-edit-self-delivery-info
+            @if ($metodeEdit === 'pickup') hidden @endif>
+            <span aria-hidden="true">⌖</span>
+            <div>
+                <strong>{{ $lokasiBank['nama'] }}</strong>
+                <p>{{ $lokasiBank['alamat'] }}</p>
+                <small>{{ $lokasiBank['jam_operasional'] }}</small>
+            </div>
+        </div>
         <label class="pickup-address-field" data-user-edit-address-wrap for="user-edit-address"
             @if ($metodeEdit !== 'pickup') hidden @endif>Alamat penjemputan
             <textarea id="user-edit-address" name="pickupAddress" maxlength="255" rows="2"
@@ -49,6 +60,7 @@
     </form>
 </dialog>
 
+{{-- Modal detail jenis sampah; isinya diisi dari atribut `data-waste-types-items` oleh JS. --}}
 <dialog class="confirm-dialog waste-types-dialog" data-user-waste-types-dialog aria-labelledby="user-waste-types-title">
     <span class="confirm-icon" aria-hidden="true">♻</span>
     <h2 id="user-waste-types-title">Jenis sampah</h2>

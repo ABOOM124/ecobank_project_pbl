@@ -1,3 +1,4 @@
+{{-- Halaman papan peringkat bulanan bersama (PeringkatController) untuk admin dan anggota. --}}
 @extends('layouts.app')
 
 @section('title', 'Peringkat — EcoBank')
@@ -27,6 +28,7 @@
         </section>
     @endif
 
+    {{-- Podium 3 besar dan daftar hingga 100 kontributor dengan setoran disetujui bulan ini. --}}
     <section class="ranking-overview" aria-label="Peringkat kontribusi bulan ini">
         <article class="ranking-board" aria-label="Papan peringkat kontributor">
             <div class="ranking-mini-podium" aria-label="Tiga kontributor teratas">
@@ -70,6 +72,7 @@
             </div>
         </article>
 
+        {{-- 4 material sampah terbanyak yang terkumpul pada bulan berjalan. --}}
         <article class="ranking-waste-panel" aria-labelledby="waste-ranking-title">
             <div class="waste-ranking-copy">
                 <h2 id="waste-ranking-title">Jenis sampah<br />bulan ini</h2>

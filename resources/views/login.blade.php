@@ -1,3 +1,4 @@
+{{-- Halaman masuk & pendaftaran akun (AutentikasiController) dengan perpindahan mode login/register. --}}
 <!doctype html>
 <html lang="id">
 
@@ -15,6 +16,7 @@
 </head>
 
 @php
+    // Menjaga tab form aktif tetap pada mode terakhir ketika terjadi error validasi.
     $authMode = old('auth_mode', session('auth_mode', 'login')) === 'register' ? 'register' : 'login';
     $isRegisterMode = $authMode === 'register';
 @endphp
@@ -30,11 +32,8 @@
                     menciptakan lingkungan yang lebih bersih.
                 </p>
             </div>
-            @php
-                $formatBeratMasuk = static fn (float $berat): string => (rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0') . ' kg';
-            @endphp
             <div class="auth-impact" aria-label="Dampak EcoBank">
-                <div><strong>{{ $formatBeratMasuk($statistikMasuk['totalBeratSampah']) }}</strong><span>Sampah Terkumpul</span></div>
+                <div><strong>{{ \App\Support\FormatAngka::beratKg($statistikMasuk['totalBeratSampah']) }}</strong><span>Sampah Terkumpul</span></div>
                 <div><strong>{{ number_format($statistikMasuk['jumlahPengguna'], 0, ',', '.') }}</strong><span>Pengguna</span></div>
                 <div><strong>{{ number_format($statistikMasuk['jumlahSetoran'], 0, ',', '.') }}</strong><span>Setoran</span></div>
             </div>
@@ -47,6 +46,7 @@
                     {{ $isRegisterMode ? 'Daftar untuk mulai mengelola setoranmu' : 'Masuk ke akun EcoBank kamu' }}
                 </p>
 
+                {{-- Form login standar ke POST /masuk. --}}
                 <form class="auth-form" method="POST" action="{{ route('login.submit') }}" data-auth-form="login"
                     autocomplete="on" @if ($isRegisterMode) hidden @endif>
                     @csrf
@@ -79,6 +79,7 @@
                     <button class="auth-submit" type="submit">Masuk ke EcoBank</button>
                 </form>
 
+                {{-- Form pendaftaran anggota baru ke POST /daftar. --}}
                 <form class="auth-form register-form" method="POST" action="{{ route('register.submit') }}"
                     data-auth-form="register" autocomplete="on" @if (! $isRegisterMode) hidden @endif>
                     @csrf

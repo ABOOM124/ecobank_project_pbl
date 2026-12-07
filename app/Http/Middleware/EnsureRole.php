@@ -8,7 +8,6 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Memastikan pengguna sudah login dan memiliki peran yang sesuai (`admin` atau `pengguna`).
- * Mendukung request halaman Blade (redirect) maupun request API JSON (401/403).
  */
 class EnsureRole
 {
@@ -19,21 +18,18 @@ class EnsureRole
     {
         $user = $request->user();
 
-        // Tolak jika pengguna belum login (JSON 401 untuk API, redirect ke halaman masuk untuk web).
+        // Tolak jika pengguna belum login dan arahkan ke halaman masuk.
         if (! $user) {
-            return $request->expectsJson()
-                ? response()->json(['error' => 'Silakan masuk ke akun EcoBank terlebih dahulu.'], 401)
-                : redirect()->route('login');
+            return redirect()->route('login');
         }
 
         // Tolak jika peran pengguna tidak termasuk dalam daftar peran yang diizinkan pada route.
         if ($roles !== [] && ! in_array($user->peran, $roles, true)) {
-            if ($request->expectsJson()) {
-                return response()->json(['error' => 'Akses tidak diizinkan.'], 403);
+            if ($user->isAdmin()) {
+                return redirect()->route('admin.dashboard');
             }
 
-            // Arahkan pengguna web ke beranda yang sesuai dengan perannya masing-masing.
-            return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'user.home');
+            return redirect()->route('user.home');
         }
 
         return $next($request);

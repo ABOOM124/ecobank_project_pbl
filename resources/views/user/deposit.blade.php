@@ -1,3 +1,4 @@
+{{-- Halaman Setor Sampah anggota (TransaksiController@halamanSetor): katalog harga, form pengajuan, dan antrian saya. --}}
 @extends('layouts.app')
 
 @section('title', 'Setor Sampah — EcoBank')
@@ -6,10 +7,10 @@
 @section('main-class', 'app-main user-tool-main')
 
 @php
-    $formatBerat = static fn (float $berat): string => (rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0') . ' kg';
     $pilihanSampahLama = array_map('intval', (array) old('wasteTypeIds', []));
     $metodeLama = old('deliveryMethod', 'self_delivery');
     $jumlahDipilih = count($pilihanSampahLama);
+    $lokasiBank = config('ecobank.lokasi_bank_sampah');
 @endphp
 
 @section('content')
@@ -68,6 +69,7 @@
         </div>
     </section>
 
+    {{-- Form pengajuan setoran baru dengan toggle lokasi antar mandiri vs alamat jemput. --}}
     <section class="user-request" aria-labelledby="deposit-title">
         <div class="user-section-heading">
             <p class="eyebrow eyebrow-green">Permintaan baru</p>
@@ -122,6 +124,18 @@
                 <small class="field-error-inline">{{ $message }}</small>
             @enderror
 
+            <div class="self-delivery-info" data-self-delivery-info @if ($metodeLama === 'pickup') hidden @endif>
+                <span aria-hidden="true">⌖</span>
+                <div>
+                    <strong>Lokasi antar mandiri · {{ $lokasiBank['nama'] }}</strong>
+                    <p>{{ $lokasiBank['alamat'] }}</p>
+                    <small>Jam operasional: {{ $lokasiBank['jam_operasional'] }} · Kontak: {{ $lokasiBank['telepon'] }}</small>
+                    <a class="location-maps-link" href="{{ $lokasiBank['maps_url'] }}" target="_blank" rel="noopener noreferrer">
+                        Buka di Google Maps <span aria-hidden="true">↗</span>
+                    </a>
+                </div>
+            </div>
+
             <label class="pickup-address-field" data-pickup-address-wrap for="pickup-address"
                 @if ($metodeLama !== 'pickup') hidden @endif>Alamat penjemputan
                 <textarea id="pickup-address" name="pickupAddress" maxlength="255" rows="2"
@@ -141,6 +155,7 @@
         @endif
     </section>
 
+    {{-- Daftar setoran milik anggota yang masih menunggu proses pengurus. --}}
     <section class="panel history-panel" aria-labelledby="deposit-requests-title">
         <div class="panel-heading">
             <div>
@@ -164,7 +179,7 @@
                     @forelse ($daftarSetoranMenunggu as $transaksi)
                         @php
                             $sudahDitimbang = $transaksi['berat'] > 0;
-                            $teksBerat = $sudahDitimbang ? $formatBerat($transaksi['berat']) : 'Belum ditimbang';
+                            $teksBerat = $sudahDitimbang ? \App\Support\FormatAngka::beratKg($transaksi['berat']) : 'Belum ditimbang';
                             $teksNilai = $transaksi['status'] === 'approved'
                                 ? 'Rp ' . number_format($transaksi['nilai'], 0, ',', '.')
                                 : ($transaksi['status'] === 'cancelled'

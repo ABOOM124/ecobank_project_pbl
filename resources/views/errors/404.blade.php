@@ -1,3 +1,4 @@
+{{-- Halaman error 404 kustom berbahasa Indonesia dengan tautan kembali sesuai peran pengguna. --}}
 <!doctype html>
 <html lang="id">
 

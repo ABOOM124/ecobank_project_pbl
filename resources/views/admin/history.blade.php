@@ -1,3 +1,4 @@
+{{-- Halaman Arsip Riwayat Transaksi bulanan Admin (LaporanController@riwayat). --}}
 @extends('layouts.app')
 
 @section('title', 'Riwayat Transaksi — EcoBank')
@@ -97,6 +98,7 @@
 @endsection
 
 @push('modals')
+    {{-- Modal rincian jenis sampah per transaksi; datanya dibaca dari atribut `data-history-waste-types`. --}}
     <dialog class="confirm-dialog waste-types-dialog" data-history-waste-types-dialog
         aria-labelledby="history-waste-types-title">
         <span class="confirm-icon" aria-hidden="true">♻</span>

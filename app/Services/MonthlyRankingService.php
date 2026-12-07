@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\FormatAngka;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -73,7 +74,7 @@ class MonthlyRankingService
                 'nama' => $nama,
                 'inisial' => mb_strtoupper(mb_substr($nama, 0, 1)),
                 'berat' => $berat,
-                'labelBerat' => $this->formatBerat($berat),
+                'labelBerat' => FormatAngka::berat($berat),
             ];
 
             $daftarPeringkat->push($item);
@@ -113,7 +114,7 @@ class MonthlyRankingService
             $peringkatSampah->push([
                 'nama' => $baris->nama,
                 'berat' => $berat,
-                'labelBerat' => $this->formatBerat($berat),
+                'labelBerat' => FormatAngka::berat($berat),
             ]);
         }
 
@@ -125,26 +126,16 @@ class MonthlyRankingService
             'daftarPeringkat' => $daftarPeringkat,
             'podiumTeratas' => $podiumTeratas,
             'totalKontributor' => $totalKontributor,
-            'labelTotalBerat' => $this->formatBerat($totalBeratBulanIni),
-            'labelBeratTertinggi' => $this->formatBerat($beratTertinggi),
+            'labelTotalBerat' => FormatAngka::berat($totalBeratBulanIni),
+            'labelBeratTertinggi' => FormatAngka::berat($beratTertinggi),
             'jumlahMaterial' => $jumlahMaterial,
             'peringkatSampah' => $peringkatSampah,
             'penggunaSaatIni' => [
                 'adaKontribusi' => $beratUser > 0,
                 'peringkat' => $peringkatUser,
                 'berat' => $beratUser,
-                'labelBerat' => $this->formatBerat($beratUser),
+                'labelBerat' => FormatAngka::berat($beratUser),
             ],
         ];
-    }
-
-    /**
-     * Memformat angka berat desimal bergaya Indonesia (koma untuk desimal) tanpa nol berlebih.
-     */
-    private function formatBerat(float $berat): string
-    {
-        $hasil = rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',');
-
-        return $hasil !== '' ? $hasil : '0';
     }
 }

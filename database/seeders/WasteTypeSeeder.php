@@ -5,8 +5,14 @@ namespace Database\Seeders;
 use App\Models\WasteType;
 use Illuminate\Database\Seeder;
 
+/**
+ * Seeder katalog awal jenis sampah dan harga per kilogram untuk EcoBank.
+ */
 class WasteTypeSeeder extends Seeder
 {
+    /**
+     * Mengisi daftar jenis sampah awal per kategori secara idempoten (tidak menduplikasi data).
+     */
     public function run(): void
     {
         $daftarKategori = [

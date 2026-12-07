@@ -30,6 +30,7 @@
 
         const isCash = () => bankInput?.value === "Cash";
 
+        // Menyesuaikan tampilan field nomor rekening dan label saat memilih Cash vs Bank/E-wallet.
         const perbaruiModeMetode = () => {
             const modeTunai = isCash();
 
@@ -78,6 +79,7 @@
             }
         };
 
+        // Memperbarui pratinjau nominal, sisa saldo, dan tujuan pencairan di panel ringkasan kanan.
         const renderRingkasan = () => {
             const nominal = Math.max(0, Number(amountInput?.value) || 0);
             const elAmount = document.querySelector("[data-withdrawal-summary-amount]");
@@ -163,6 +165,7 @@
         const paidDialog = document.querySelector("[data-withdrawal-paid-dialog]");
         const paidForm = paidDialog?.querySelector("form");
 
+        // Mengisi action dan keterangan modal Tolak atau Tandai Terkirim/Tunai sesuai baris yang diklik.
         document.addEventListener("click", (event) => {
             const rejectBtn = event.target.closest("[data-open-reject-withdrawal]");
             if (rejectBtn && rejectDialog && rejectForm) {

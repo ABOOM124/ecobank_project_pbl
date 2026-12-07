@@ -40,6 +40,7 @@
         const depositTypes = depositForm.querySelector("[data-deposit-types]");
         const selectedLabel = document.querySelector("[data-deposit-selected]");
         const pickupWrap = document.querySelector("[data-pickup-address-wrap]");
+        const selfDeliveryInfo = document.querySelector("[data-self-delivery-info]");
         const pickupAddress = depositForm.elements.namedItem("pickupAddress");
 
         const perbaruiLabelPilihan = () => {
@@ -52,6 +53,7 @@
             const metodeDipilih = depositForm.querySelector('[name="deliveryMethod"]:checked')?.value;
             const perluJemput = metodeDipilih === "pickup";
             if (pickupWrap) pickupWrap.hidden = !perluJemput;
+            if (selfDeliveryInfo) selfDeliveryInfo.hidden = perluJemput;
             if (pickupAddress) pickupAddress.required = perluJemput;
         };
 
@@ -78,8 +80,10 @@
         const metodeDipilih = userEditForm.querySelector('[name="deliveryMethod"]:checked')?.value;
         const alamat = userEditForm.elements.namedItem("pickupAddress");
         const alamatWrap = document.querySelector("[data-user-edit-address-wrap]");
+        const infoAntarMandiri = document.querySelector("[data-user-edit-self-delivery-info]");
         const perluJemput = metodeDipilih === "pickup";
         if (alamatWrap) alamatWrap.hidden = !perluJemput;
+        if (infoAntarMandiri) infoAntarMandiri.hidden = perluJemput;
         if (alamat) alamat.required = perluJemput;
     };
 

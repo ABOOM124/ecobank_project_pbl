@@ -1,3 +1,4 @@
+{{-- Halaman Verifikasi & Pencairan Penarikan Saldo Admin (PenarikanController@halamanAdmin). --}}
 @extends('layouts.app')
 
 @section('title', 'Penarikan saldo — EcoBank')
@@ -148,6 +149,7 @@
 @endsection
 
 @push('modals')
+    {{-- Modal tolak permintaan (wajib alasan) dan modal konfirmasi dana terkirim/diserahkan tunai. --}}
     <dialog class="confirm-dialog weigh-dialog" data-withdrawal-reject-dialog aria-labelledby="reject-withdrawal-title">
         <form method="POST" action="">
             @csrf

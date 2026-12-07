@@ -15,6 +15,7 @@
     const dialogTitle = priceDialog.querySelector("[data-dialog-title]");
     const storeUrl = priceForm.dataset.storeUrl || "";
 
+    // Mengisi action, method spoofing (_method), dan nilai awal modal untuk tambah atau ubah harga.
     const bukaDialogHarga = (item = null) => {
         const isEdit = Boolean(item);
         const actionUrl = isEdit ? item.actionUrl : storeUrl;
@@ -38,6 +39,7 @@
         .querySelector("[data-add-waste]")
         ?.addEventListener("click", () => bukaDialogHarga());
 
+    // Membuka modal edit sambil menyalin data jenis sampah dari atribut tombol baris terkait.
     document.querySelector(".price-grid")?.addEventListener("click", (event) => {
         const tombolEdit = event.target.closest("[data-edit-price]");
         if (!tombolEdit) return;
@@ -58,6 +60,7 @@
         if (event.target === priceDialog) priceDialog.close();
     });
 
+    // Buka modal kembali secara otomatis bila validasi tambah/ubah gagal di server.
     if (priceDialog.dataset.openOnLoad === "true") {
         priceDialog.showModal();
     }

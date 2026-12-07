@@ -1,3 +1,4 @@
+{{-- Halaman Layanan & Harga Sampah Admin (JenisSampahController): pencarian, tambah, ubah, dan hapus jenis sampah. --}}
 @extends('layouts.app')
 
 @section('title', 'Layanan & Harga — EcoBank')
@@ -100,6 +101,7 @@
 @endsection
 
 @push('modals')
+    {{-- Modal bersama untuk tambah (POST) dan ubah (PUT) jenis sampah. --}}
     <dialog class="edit-dialog" data-price-dialog data-open-on-load="{{ $adaGalatForm ? 'true' : 'false' }}">
         <form method="dialog" class="dialog-close-form">
             <button class="dialog-close" aria-label="Tutup" value="cancel">×</button>

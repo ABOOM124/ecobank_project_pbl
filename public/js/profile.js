@@ -8,6 +8,7 @@
     const form = document.querySelector("[data-profile-form]");
     if (!dialog || !form) return;
 
+    // Membuka dialog edit profil dan memfokuskan input nama atau password sesuai tombol pemicu.
     document.querySelectorAll("[data-profile-edit-open]").forEach((button) => {
         button.addEventListener("click", () => {
             dialog.showModal();
@@ -19,6 +20,7 @@
         });
     });
 
+    // Tutup dialog saat klik di luar kotak, dan buka kembali otomatis jika ada error validasi.
     dialog.addEventListener("click", (event) => {
         if (event.target === dialog) dialog.close();
     });

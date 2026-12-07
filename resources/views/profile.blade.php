@@ -1,3 +1,4 @@
+{{-- Halaman profil bersama untuk admin dan anggota (ProfilController) lengkap dengan modal edit. --}}
 @extends('layouts.app')
 
 @section('title', 'Profil — EcoBank')
@@ -8,7 +9,6 @@
 @php
     $pengguna = auth()->user();
     $adalahAdmin = $pengguna->isAdmin();
-    $formatBerat = static fn (float $berat): string => rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0';
 @endphp
 
 @section('content')
@@ -44,6 +44,7 @@
             </span>
             <span class="profile-role" data-profile-role>{{ $adalahAdmin ? 'Pengurus' : 'Anggota EcoBank' }}</span>
 
+            {{-- Kartu samping menampilkan ringkasan statistik sesuai peran akun. --}}
             @if ($adalahAdmin)
                 <dl class="profile-side-stats">
                     <div>
@@ -56,7 +57,7 @@
                     </div>
                     <div>
                         <dt>Berat disetujui</dt>
-                        <dd><span data-admin-weight>{{ $formatBerat($statistikAdmin['totalBerat']) }}</span> kg</dd>
+                        <dd><span data-admin-weight>{{ \App\Support\FormatAngka::berat($statistikAdmin['totalBerat']) }}</span> kg</dd>
                     </div>
                 </dl>
                 <button class="button button-primary profile-edit-button" type="button" data-profile-edit-open>Edit profil</button>
@@ -72,7 +73,7 @@
                     </div>
                     <div>
                         <dt>Total setoran</dt>
-                        <dd><span data-user-profile-weight>{{ $formatBerat($statistikAnggota['beratDisetujui']) }}</span> kg</dd>
+                        <dd><span data-user-profile-weight>{{ \App\Support\FormatAngka::berat($statistikAnggota['beratDisetujui']) }}</span> kg</dd>
                     </div>
                     <div>
                         <dt>Peringkat bulan ini</dt>
@@ -87,6 +88,7 @@
         </aside>
 
         <div class="profile-sections">
+            {{-- Kartu samping menampilkan ringkasan statistik sesuai peran akun. --}}
             @if ($adalahAdmin)
                 <section class="profile-section" aria-labelledby="profile-account-title">
                     <h2 class="profile-section-label" id="profile-account-title">AKUN PENGURUS</h2>
@@ -252,6 +254,7 @@
 @endsection
 
 @push('modals')
+    {{-- Modal edit biodata & ubah kata sandi; otomatis terbuka kembali jika validasi gagal. --}}
     <dialog class="edit-dialog profile-edit-dialog" data-profile-edit-dialog
         data-open-on-load="{{ $errors->any() ? 'true' : 'false' }}" aria-labelledby="profile-edit-title">
         <form class="dialog-close-form" method="dialog">

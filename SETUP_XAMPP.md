@@ -40,9 +40,14 @@ php artisan serve
 
 Buka `http://127.0.0.1:8000` di browser.
 
-## Membuat akun admin
+## Akun admin
 
-Daftarkan akun biasa melalui halaman `/masuk`, lalu jalankan SQL berikut di phpMyAdmin:
+Setelah menjalankan `php artisan migrate --seed`, sistem otomatis membuat akun admin demo bawaan:
+
+- **Email:** `admin@ecobank.id`
+- **Password:** `admin12345`
+
+Jika ingin membuat akun admin tambahan secara manual, daftarkan akun biasa melalui halaman `/masuk`, lalu jalankan SQL berikut di phpMyAdmin:
 
 ```sql
 UPDATE `pengguna` SET `peran` = 'admin' WHERE `email` = 'email-admin@contoh.com';

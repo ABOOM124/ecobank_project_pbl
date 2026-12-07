@@ -1,5 +1,8 @@
 <?php
 
+/**
+ * Terjemahan pesan error validasi Laravel dan label nama kolom form EcoBank ke Bahasa Indonesia.
+ */
 return [
     'array' => 'Kolom :attribute harus berupa daftar pilihan.',
     'boolean' => 'Kolom :attribute harus bernilai benar atau salah.',

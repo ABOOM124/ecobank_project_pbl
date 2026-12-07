@@ -16,6 +16,7 @@
     const feedback = document.querySelector("[data-auth-feedback]");
     const switchCopy = document.querySelector("[data-auth-switch-copy]");
 
+    // Mengganti tampilan antara tab form Masuk dan Daftar tanpa reload halaman.
     const aturMode = (mode) => {
         const modeDaftar = mode === "register";
         shell.dataset.mode = mode;
@@ -46,6 +47,7 @@
         button.addEventListener("click", () => aturMode(button.dataset.authSwitch));
     });
 
+    // Memastikan konfirmasi password cocok di sisi browser sebelum form dikirim ke server.
     registerForm?.addEventListener("submit", (event) => {
         const password = registerForm.elements.password?.value ?? "";
         const konfirmasi = registerForm.elements.password_confirmation?.value ?? "";
@@ -61,6 +63,7 @@
         }
     });
 
+    // Menampilkan informasi bantuan ketika pengguna menekan tombol lupa password.
     document.querySelector("[data-forgot-password]")?.addEventListener("click", () => {
         feedback.classList.remove("is-success");
         feedback.textContent =

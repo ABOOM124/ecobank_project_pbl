@@ -1,14 +1,10 @@
+{{-- Halaman Riwayat Setoran anggota (TransaksiController@halamanRiwayat): ringkasan saldo dan seluruh riwayat transaksi. --}}
 @extends('layouts.app')
 
 @section('title', 'Riwayat Setoran — EcoBank')
 @section('body-class', 'app-page user-tool-page')
 @section('page-id', 'user-history')
 @section('main-class', 'app-main user-tool-main')
-
-@php
-    $formatBeratAngka = static fn (float $berat): string => rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0';
-    $formatBerat = static fn (float $berat): string => $formatBeratAngka($berat) . ' kg';
-@endphp
 
 @section('content')
     <div class="page-intro">
@@ -28,7 +24,7 @@
     <section class="history-stats" aria-label="Ringkasan setoran">
         <article>
             <span>Total setoran disetujui</span>
-            <strong><span data-history-weight>{{ $formatBeratAngka($ringkasan['beratDisetujui']) }}</span> kg</strong>
+            <strong><span data-history-weight>{{ \App\Support\FormatAngka::berat($ringkasan['beratDisetujui']) }}</span> kg</strong>
         </article>
         <article>
             <span>Saldo tersedia</span>
@@ -40,6 +36,7 @@
         </article>
     </section>
 
+    {{-- Tabel seluruh setoran anggota beserta tombol detail, edit, dan batal (jika memenuhi syarat tahap). --}}
     <section class="panel history-panel" aria-labelledby="history-title">
         <div class="panel-heading">
             <div>
@@ -71,7 +68,7 @@
                     @forelse ($daftarTransaksi as $transaksi)
                         @php
                             $sudahDitimbang = $transaksi['berat'] > 0;
-                            $teksBerat = $sudahDitimbang ? $formatBerat($transaksi['berat']) : 'Belum ditimbang';
+                            $teksBerat = $sudahDitimbang ? \App\Support\FormatAngka::beratKg($transaksi['berat']) : 'Belum ditimbang';
                             $teksNilai = $transaksi['status'] === 'approved'
                                 ? 'Rp ' . number_format($transaksi['nilai'], 0, ',', '.')
                                 : ($transaksi['status'] === 'cancelled'
