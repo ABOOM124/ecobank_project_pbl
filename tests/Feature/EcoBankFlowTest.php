@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\WasteType;
 use App\Models\Withdrawal;
 use App\Services\AvailableBalanceService;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -44,9 +45,9 @@ class EcoBankFlowTest extends TestCase
 
         $this->get(route('user.history'))
             ->assertOk()
-            ->assertViewHas('transactions', fn ($txs): bool => $txs->count() === 1 && count($txs->first()['items']) === 2)
-            ->assertViewHas('summary.balance', 0)
-            ->assertViewHas('summary.pendingCount', 1)
+            ->assertViewHas('daftarTransaksi', fn ($txs): bool => $txs->count() === 1 && count($txs->first()['daftarItem']) === 2)
+            ->assertViewHas('ringkasan.saldo', 0)
+            ->assertViewHas('ringkasan.jumlahMenunggu', 1)
             ->assertSee($transaction->kode_transaksi)
             ->assertDontSee('EB-OTHER-APPROVED');
     }
@@ -171,15 +172,15 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($member)
             ->get(route('user.history'))
             ->assertOk()
-            ->assertViewHas('summary.balance', 13300)
-            ->assertViewHas('summary.approvedWeight', 3.5)
-            ->assertViewHas('summary.pendingCount', 0)
+            ->assertViewHas('ringkasan.saldo', 13300)
+            ->assertViewHas('ringkasan.beratDisetujui', 3.5)
+            ->assertViewHas('ringkasan.jumlahMenunggu', 0)
             ->assertSee('Rp 13.300')
             ->assertSee('Selesai');
 
         $this->get(route('user.home'))
             ->assertOk()
-            ->assertViewHas('balance', 13300)
+            ->assertViewHas('saldoTersedia', 13300)
             ->assertSee('Rp 13.300');
     }
 
@@ -235,9 +236,9 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($member)
             ->get(route('user.history'))
             ->assertOk()
-            ->assertViewHas('summary.balance', 28600)
-            ->assertViewHas('summary.approvedWeight', 5.75)
-            ->assertViewHas('summary.pendingCount', 0);
+            ->assertViewHas('ringkasan.saldo', 28600)
+            ->assertViewHas('ringkasan.beratDisetujui', 5.75)
+            ->assertViewHas('ringkasan.jumlahMenunggu', 0);
     }
 
     public function test_user_can_edit_and_cancel_only_their_unprocessed_deposits(): void
@@ -371,8 +372,8 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($member)
             ->get(route('user.history'))
             ->assertOk()
-            ->assertViewHas('summary.balance', 21125)
-            ->assertViewHas('summary.approvedWeight', 3.25);
+            ->assertViewHas('ringkasan.saldo', 21125)
+            ->assertViewHas('ringkasan.beratDisetujui', 3.25);
 
         $this->from(route('user.history'))
             ->put(route('user.transactions.cancel', $transaction->id_transaksi))
@@ -385,14 +386,18 @@ class EcoBankFlowTest extends TestCase
         $user = $this->makeUser('pickup-address@example.test');
         $wasteType = $this->makeWasteType('Kardus', 'Kertas', 3800);
 
-        $this->actingAs($user)
+        $response = $this->actingAs($user)
             ->from(route('user.deposit'))
             ->post(route('user.deposit.store'), [
                 'wasteTypeId' => $wasteType->id_sampah,
                 'deliveryMethod' => 'pickup',
-            ])
-            ->assertRedirect(route('user.deposit'))
+            ]);
+
+        $response->assertRedirect(route('user.deposit'))
             ->assertSessionHasErrors('pickupAddress');
+
+        $pesanError = session('errors')->first('pickupAddress');
+        $this->assertStringContainsString('wajib diisi', $pesanError);
     }
 
     public function test_only_admin_can_change_waste_prices(): void
@@ -441,15 +446,15 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertViewHas('totalTransactions', 3)
-            ->assertViewHas('totalMembers', 1)
-            ->assertViewHas('pendingTransactions', 2)
-            ->assertViewHas('totalWeight', 2.5)
-            ->assertViewHas('totalValue', 16250)
-            ->assertViewHas('monthlyWeight', 2.5)
-            ->assertViewHas('monthlyTransactions', 1)
-            ->assertViewHas('chartPeriod', '7d')
-            ->assertViewHas('chartWeights', fn (array $weights): bool => count($weights) === 7)
+            ->assertViewHas('totalTransaksi', 3)
+            ->assertViewHas('totalAnggota', 1)
+            ->assertViewHas('transaksiMenunggu', 2)
+            ->assertViewHas('totalBerat', 2.5)
+            ->assertViewHas('totalNilai', 16250)
+            ->assertViewHas('beratBulanIni', 2.5)
+            ->assertViewHas('transaksiBulanIni', 1)
+            ->assertViewHas('periodeGrafik', '7d')
+            ->assertViewHas('dataGrafik', fn (array $titik): bool => count($titik) === 7)
             ->assertSee('Rp 16.250');
     }
 
@@ -505,20 +510,20 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.dashboard', ['period' => '7d']))
             ->assertOk()
-            ->assertViewHas('chartPeriod', '7d')
-            ->assertViewHas('chartWeights', fn (array $weights): bool => count($weights) === 7 && $weights[6]['weight'] === 1.5);
+            ->assertViewHas('periodeGrafik', '7d')
+            ->assertViewHas('dataGrafik', fn (array $titik): bool => count($titik) === 7 && $titik[6]['berat'] === 1.5);
 
         $this->get(route('admin.dashboard', ['period' => '30d']))
             ->assertOk()
-            ->assertViewHas('chartPeriod', '30d')
-            ->assertViewHas('chartWeights', fn (array $weights): bool => count($weights) === 30 && $weights[21]['weight'] === 2.0);
+            ->assertViewHas('periodeGrafik', '30d')
+            ->assertViewHas('dataGrafik', fn (array $titik): bool => count($titik) === 30 && $titik[21]['berat'] === 2.0);
 
         $this->get(route('admin.dashboard', ['period' => '12m']))
             ->assertOk()
-            ->assertViewHas('chartPeriod', '12m')
-            ->assertViewHas('chartWeights', fn (array $weights): bool => count($weights) === 12
-                && $weights[9]['weight'] === 4.0
-                && $weights[10]['weight'] === 3.0);
+            ->assertViewHas('periodeGrafik', '12m')
+            ->assertViewHas('dataGrafik', fn (array $titik): bool => count($titik) === 12
+                && $titik[9]['berat'] === 4.0
+                && $titik[10]['berat'] === 3.0);
 
         $this->from(route('admin.dashboard'))
             ->get(route('admin.dashboard', ['period' => 'invalid']))
@@ -630,7 +635,7 @@ class EcoBankFlowTest extends TestCase
 
         $this->get(route('profile'))
             ->assertOk()
-            ->assertViewHas('userStats')
+            ->assertViewHas('statistikAnggota')
             ->assertSee('Informasi pribadi')
             ->assertSee('data-user-profile-rank')
             ->assertDontSee('data-admin-total-transactions');
@@ -639,7 +644,7 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('profile'))
             ->assertOk()
-            ->assertViewHas('adminStats')
+            ->assertViewHas('statistikAdmin')
             ->assertSee('Informasi akun pengurus')
             ->assertSee('data-admin-total-transactions')
             ->assertDontSee('data-user-profile-rank');
@@ -675,7 +680,8 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($user)
             ->get(route('user.withdrawals'))
             ->assertOk()
-            ->assertViewHas('availableBalance', 130000)
+            ->assertViewHas('saldoTersedia', 130000)
+            ->assertSee('step="1"', false)
             ->assertSee('Tarik saldo')
             ->assertSee('Saldo tersedia')
             ->assertSee('Rp 130.000')
@@ -692,8 +698,9 @@ class EcoBankFlowTest extends TestCase
             ->assertRedirect(route('user.withdrawals'))
             ->assertSessionHasErrors('amount');
 
+        // Pastikan nominal bukan kelipatan Rp 1.000 (misalnya Rp 16.250) diterima.
         $this->post(route('user.withdrawals.store'), [
-            'amount' => 50000,
+            'amount' => 16250,
             'payoutBank' => 'BCA',
             'accountNumber' => '1234567890',
             'accountName' => $user->nama,
@@ -704,29 +711,30 @@ class EcoBankFlowTest extends TestCase
 
         $withdrawal = Withdrawal::firstOrFail();
         $this->assertSame('pending', $withdrawal->status);
+        $this->assertSame(16250, $withdrawal->jumlah);
         $this->assertSame('1234567890', $withdrawal->nomor_rekening);
         $this->assertNotSame('1234567890', $withdrawal->getRawOriginal('nomor_rekening'));
         $this->assertSame('1234567890', $user->fresh()->nomor_rekening);
-        $this->assertSame(80000.0, (float) $user->fresh()->saldo);
+        $this->assertSame(113750.0, (float) $user->fresh()->saldo);
 
         $this->get(route('user.withdrawals'))
             ->assertOk()
-            ->assertViewHas('availableBalance', 80000)
+            ->assertViewHas('saldoTersedia', 113750)
             ->assertSee('••••••7890');
 
         $otherUser = $this->makeUser('withdraw-other@example.test');
         $this->actingAs($otherUser)
             ->get(route('user.withdrawals'))
             ->assertOk()
-            ->assertViewHas('withdrawals', fn ($list): bool => $list->count() === 0)
-            ->assertViewHas('availableBalance', 0);
+            ->assertViewHas('daftarPenarikan', fn ($list): bool => $list->count() === 0)
+            ->assertViewHas('saldoTersedia', 0);
 
         $this->post(route('user.withdrawals.cancel', $withdrawal->id_penarikan))
             ->assertNotFound();
 
         $this->actingAs($user)
             ->post(route('user.withdrawals.store'), [
-                'amount' => 80001,
+                'amount' => 113751,
                 'payoutBank' => 'BCA',
                 'accountNumber' => '1234567890',
                 'accountName' => $user->nama,
@@ -793,7 +801,7 @@ class EcoBankFlowTest extends TestCase
 
         $this->assertSame('cancelled', $withdrawal->fresh()->status);
         $this->get(route('user.withdrawals'))
-            ->assertViewHas('availableBalance', 19000);
+            ->assertViewHas('saldoTersedia', 19000);
 
         $this->post(route('user.withdrawals.store'), [
             'amount' => 10000,
@@ -819,7 +827,7 @@ class EcoBankFlowTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('user.withdrawals'))
-            ->assertViewHas('availableBalance', 19000);
+            ->assertViewHas('saldoTersedia', 19000);
     }
 
     public function test_admin_member_directory_searches_and_summarizes_member_activity(): void
@@ -853,11 +861,11 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.transactions', ['month' => now()->format('Y-m')]))
             ->assertOk()
-            ->assertViewHas('reportMonth', now()->format('Y-m'))
-            ->assertViewHas('monthSummary.transactionCount', 2)
-            ->assertViewHas('monthSummary.pendingCount', 1)
-            ->assertViewHas('monthSummary.approvedWeight', 2.5)
-            ->assertViewHas('monthSummary.approvedValue', 16250)
+            ->assertViewHas('bulanLaporan', now()->format('Y-m'))
+            ->assertViewHas('ringkasanBulan.jumlahTransaksi', 2)
+            ->assertViewHas('ringkasanBulan.jumlahMenunggu', 1)
+            ->assertViewHas('ringkasanBulan.beratDisetujui', 2.5)
+            ->assertViewHas('ringkasanBulan.nilaiDisetujui', 16250)
             ->assertSee('EB-REPORT-PENDING');
 
         $this->get(route('admin.transactions', [
@@ -867,7 +875,7 @@ class EcoBankFlowTest extends TestCase
             'type' => 'Plastik',
         ]))
             ->assertOk()
-            ->assertViewHas('pendingTransactions', fn ($list): bool => $list->count() === 1)
+            ->assertViewHas('daftarAntrian', fn ($list): bool => $list->count() === 1)
             ->assertSee('EB-REPORT-PENDING');
 
         $this->get(route('admin.reports', ['month' => now()->format('Y-m')]))
@@ -916,13 +924,13 @@ class EcoBankFlowTest extends TestCase
             ->assertSee('1 transaksi pada', false)
             ->assertSee('EB-HISTORY-MULTI')
             ->assertSee('Penjemputan dikonfirmasi')
-            ->assertViewHas('transactions', fn ($transactions): bool => $transactions->count() === 1
-                && count($transactions->first()->items) === 4
-                && $transactions->first()->weight_kg === 5.0
-                && $transactions->first()->total_value === 23400);
+            ->assertViewHas('daftarTransaksi', fn ($daftar): bool => $daftar->count() === 1
+                && count($daftar->first()->daftarItem) === 4
+                && $daftar->first()->beratKg === 5.0
+                && $daftar->first()->totalNilai === 23400);
     }
 
-    public function test_admin_ranking_lists_up_to_one_hundred_submitted_contributors_for_this_month(): void
+    public function test_admin_ranking_lists_only_approved_contributors_up_to_one_hundred_for_this_month(): void
     {
         $admin = $this->makeUser('ranking-admin@example.test', 'admin');
         $wasteType = $this->makeWasteType('Botol plastik', 'Plastik', 6500);
@@ -943,8 +951,12 @@ class EcoBankFlowTest extends TestCase
             );
         }
 
+        // Transaksi pending (baik 0 kg maupun > 0 kg) tidak boleh muncul di papan peringkat.
         $pendingUser = $this->makeUser('pending-rank@example.test', 'pengguna', 'Pending Member');
         $this->makeTransaction($pendingUser, $wasteType, 90, 90 * 6500, 'pending', 'EB-RANK-PENDING');
+
+        $zeroPendingUser = $this->makeUser('zero-pending-rank@example.test', 'pengguna', 'Zero Pending Member');
+        $this->makeTransaction($zeroPendingUser, $wasteType, 0, 0, 'pending', 'EB-RANK-ZERO-PENDING');
 
         $lastMonthUser = $this->makeUser('old-rank@example.test', 'pengguna', 'Last Month Member');
         $oldTx = $this->makeTransaction($lastMonthUser, $wasteType, 1000, 1000 * 6500, 'approved', 'EB-RANK-OLD');
@@ -953,26 +965,27 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.ranking'))
             ->assertOk()
-            ->assertViewHas('rankings', fn ($rankings): bool => $rankings->count() === 100)
-            ->assertViewHas('totalContributors', 102)
+            ->assertViewHas('daftarPeringkat', fn ($daftar): bool => $daftar->count() === 100)
+            ->assertViewHas('totalKontributor', 101)
             ->assertSee('Member 001')
-            ->assertSee('Member 099')
+            ->assertSee('Member 100')
             ->assertDontSee('Member 101')
-            ->assertSee('Pending Member')
+            ->assertDontSee('Pending Member')
+            ->assertDontSee('Zero Pending Member')
             ->assertDontSee('Last Month Member');
 
         $member = User::where('email', 'rank050@example.test')->firstOrFail();
         $this->actingAs($member)
             ->get(route('user.ranking'))
             ->assertOk()
-            ->assertViewHas('rankings', fn ($rankings): bool => $rankings->count() === 100)
-            ->assertViewHas('currentUser.rank', 51)
-            ->assertSee('#51');
+            ->assertViewHas('daftarPeringkat', fn ($daftar): bool => $daftar->count() === 100)
+            ->assertViewHas('penggunaSaatIni.peringkat', 50)
+            ->assertSee('#50');
 
         $this->get(route('user.home'))
             ->assertOk()
-            ->assertViewHas('currentUser.rank', 51)
-            ->assertSee('#51');
+            ->assertViewMissing('penggunaSaatIni')
+            ->assertSee(route('user.ranking'), false);
     }
 
     public function test_admin_promoted_in_db_automatically_gets_pengurus_row_for_transactions(): void
@@ -1074,19 +1087,37 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.transactions', ['month' => '2026-03']))
             ->assertOk()
-            ->assertViewHas('monthSummary.transactionCount', 1);
+            ->assertViewHas('ringkasanBulan.jumlahTransaksi', 1);
     }
 
     public function test_public_and_remaining_authenticated_views_and_price_crud_work(): void
     {
-        $this->get(route('home'))->assertOk()->assertSee('EcoBank');
-        $this->get(route('login'))->assertOk()->assertSee('Selamat Datang');
-
         $admin = $this->makeUser('smoke-admin@example.test', 'admin');
         $member = $this->makeUser('smoke-member@example.test');
         $wasteType = $this->makeWasteType('Kardus', 'Kertas', 3800);
         $unusedWasteType = $this->makeWasteType('Botol kaca', 'Kaca', 1800);
-        $this->makeTransaction($member, $wasteType, 1, 3800, 'approved', 'EB-SMOKE-1');
+        $this->makeTransaction($member, $wasteType, 4.5, 17100, 'approved', 'EB-SMOKE-1');
+
+        // Landing page & halaman login menampilkan statistik nyata dari database (bukan angka hardcoded).
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertViewHas('statistikPublik.jumlahPengguna', 1)
+            ->assertViewHas('statistikPublik.beratBulanIni', 4.5)
+            ->assertViewHas('statistikPublik.transaksiMingguIni', 1)
+            ->assertSee('4,5 kg')
+            ->assertDontSee('1.200+');
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertViewHas('statistikMasuk.jumlahPengguna', 1)
+            ->assertViewHas('statistikMasuk.jumlahSetoran', 1)
+            ->assertSee('Selamat Datang')
+            ->assertDontSee('8.5K+');
+
+        // Halaman 404 kustom berbahasa Indonesia.
+        $this->get('/halaman-yang-tidak-tersedia')
+            ->assertNotFound()
+            ->assertSee('Halaman tidak ditemukan');
 
         $this->actingAs($admin)->get(route('admin.prices'))->assertOk()->assertSee('Layanan');
         $this->get(route('admin.ranking'))->assertOk()->assertSee('Peringkat bulan ini');
@@ -1135,6 +1166,213 @@ class EcoBankFlowTest extends TestCase
         $this->get('/api/withdrawals')->assertNotFound();
         $this->get('/api/rankings')->assertNotFound();
         $this->get('/api/auth/me')->assertNotFound();
+    }
+
+    public function test_admin_weighing_requires_minimum_one_kg_per_item_and_shows_decimal_dot_guide(): void
+    {
+        $member = $this->makeUser('min-weight-member@example.test');
+        $admin = $this->makeUser('min-weight-admin@example.test', 'admin');
+        $plastic = $this->makeWasteType('Botol plastik', 'Plastik', 6500);
+        $paper = $this->makeWasteType('Kardus', 'Kertas', 3800);
+
+        $this->actingAs($member)
+            ->get(route('user.deposit'))
+            ->assertOk()
+            ->assertSee('1 kg per jenis sampah')
+            ->assertDontSee('name="actualWeight"', false);
+
+        $this->post(route('user.deposit.store'), [
+            'wasteTypeIds' => [$plastic->id_sampah, $paper->id_sampah],
+            'deliveryMethod' => 'self_delivery',
+        ])->assertRedirect(route('user.deposit'));
+
+        $transaction = Transaction::with('details')->firstOrFail();
+        $details = $transaction->details->values();
+
+        $this->actingAs($admin)
+            ->get(route('admin.transactions'))
+            ->assertOk()
+            ->assertSee('titik (.)')
+            ->assertSee('5.2')
+            ->assertSee('3.9')
+            ->assertSee('1 kg');
+
+        $this->put(route('admin.transactions.update', $transaction->id_transaksi), [
+            'action' => 'start_weighing',
+        ])->assertRedirect();
+
+        // Berat di bawah 1 kg pada salah satu jenis sampah harus ditolak.
+        $this->from(route('admin.transactions'))
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'finalize_weighing',
+                'actualWeights' => [
+                    $details[0]->id_detail => '2.5',
+                    $details[1]->id_detail => '0.99',
+                ],
+            ])
+            ->assertRedirect(route('admin.transactions'))
+            ->assertSessionHasErrors('actualWeights.'.$details[1]->id_detail);
+
+        // Pemisah koma harus ditolak.
+        $this->from(route('admin.transactions'))
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'finalize_weighing',
+                'actualWeights' => [
+                    $details[0]->id_detail => '5,2',
+                    $details[1]->id_detail => '3.9',
+                ],
+            ])
+            ->assertRedirect(route('admin.transactions'))
+            ->assertSessionHasErrors('actualWeights.'.$details[0]->id_detail);
+
+        $this->assertDatabaseHas('transaksi', [
+            'id_transaksi' => $transaction->id_transaksi,
+            'status' => 'pending',
+            'tahap_proses' => 'weighing',
+        ]);
+
+        // Berat >= 1 kg dengan pemisah titik berhasil disimpan.
+        $this->from(route('admin.transactions'))
+            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+                'action' => 'finalize_weighing',
+                'actualWeights' => [
+                    $details[0]->id_detail => '5.2',
+                    $details[1]->id_detail => '3.9',
+                ],
+            ])
+            ->assertRedirect(route('admin.transactions'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('transaksi', [
+            'id_transaksi' => $transaction->id_transaksi,
+            'status' => 'approved',
+            'tahap_proses' => 'completed',
+        ]);
+        $this->assertDatabaseHas('detail_transaksi', [
+            'id_detail' => $details[0]->id_detail,
+            'berat_kg' => 5.2,
+            'subtotal' => 33800,
+        ]);
+        $this->assertDatabaseHas('detail_transaksi', [
+            'id_detail' => $details[1]->id_detail,
+            'berat_kg' => 3.9,
+            'subtotal' => 14820,
+        ]);
+    }
+
+    public function test_user_can_withdraw_via_cash_without_overwriting_saved_bank_account(): void
+    {
+        $user = $this->makeUser('cash-member@example.test', 'pengguna', 'Budi Santoso');
+        $user->update([
+            'bank_tujuan' => 'BCA',
+            'nomor_rekening' => '1234567890',
+            'nama_rekening' => 'Budi Santoso BCA',
+        ]);
+
+        $admin = $this->makeUser('cash-admin@example.test', 'admin');
+        $wasteType = $this->makeWasteType('Botol plastik', 'Plastik', 6500);
+        $this->makeTransaction($user, $wasteType, 10, 65000, 'approved', 'EB-CASH-BAL');
+
+        $this->actingAs($user)
+            ->post(route('user.withdrawals.store'), [
+                'amount' => 25000,
+                'payoutBank' => 'Cash',
+                'accountName' => 'Budi Santoso',
+                'saveAccount' => '1',
+            ])
+            ->assertRedirect(route('user.withdrawals'))
+            ->assertSessionHas('success');
+
+        $withdrawal = Withdrawal::firstOrFail();
+        $this->assertSame('Cash', $withdrawal->bank_tujuan);
+        $this->assertSame('Budi Santoso', $withdrawal->nama_rekening);
+        $this->assertSame('pending', $withdrawal->status);
+
+        // Pastikan rekening bank tersimpan milik user tidak tertimpa.
+        $user->refresh();
+        $this->assertSame('BCA', $user->bank_tujuan);
+        $this->assertSame('1234567890', $user->nomor_rekening);
+        $this->assertSame('Budi Santoso BCA', $user->nama_rekening);
+        $this->assertSame(40000.0, (float) $user->saldo);
+
+        $this->get(route('user.withdrawals'))
+            ->assertOk()
+            ->assertSee('Cash · Ambil tunai di Bank Sampah · Penerima: Budi Santoso')
+            ->assertSee('Menunggu pemeriksaan');
+
+        $this->actingAs($admin)
+            ->get(route('admin.withdrawals'))
+            ->assertOk()
+            ->assertSee('Cash · Ambil tunai di Bank Sampah')
+            ->assertSee('Penerima: Budi Santoso');
+
+        $this->from(route('admin.withdrawals'))
+            ->put(route('admin.withdrawals.update', $withdrawal->id_penarikan), ['action' => 'approve'])
+            ->assertRedirect(route('admin.withdrawals'))
+            ->assertSessionHas('success');
+
+        $this->get(route('admin.withdrawals'))
+            ->assertOk()
+            ->assertSee('Disetujui · siap diambil tunai')
+            ->assertSee('Tandai diserahkan tunai');
+
+        $this->actingAs($user)
+            ->get(route('user.withdrawals'))
+            ->assertOk()
+            ->assertSee('Disetujui · siap diambil tunai');
+
+        $this->actingAs($admin)
+            ->from(route('admin.withdrawals'))
+            ->put(route('admin.withdrawals.update', $withdrawal->id_penarikan), [
+                'action' => 'mark_paid',
+                'reference' => 'Kwitansi Loket #12',
+            ])
+            ->assertRedirect(route('admin.withdrawals'))
+            ->assertSessionHas('success');
+
+        $this->get(route('admin.withdrawals'))
+            ->assertOk()
+            ->assertSee('Sudah diserahkan tunai')
+            ->assertSee('Catatan: Kwitansi Loket #12');
+
+        $this->actingAs($user)
+            ->get(route('user.withdrawals'))
+            ->assertOk()
+            ->assertSee('Sudah diserahkan tunai')
+            ->assertSee('Catatan serah terima: Kwitansi Loket #12');
+    }
+
+    public function test_user_home_displays_three_deposit_guide_cards_instead_of_ranking_summary(): void
+    {
+        $user = $this->makeUser('home-guides@example.test', 'pengguna', 'Siti Aminah');
+
+        $this->actingAs($user)
+            ->get(route('user.home'))
+            ->assertOk()
+            ->assertViewHas('saldoTersedia', 0)
+            ->assertViewHas('daftarPanduan', fn (array $panduan): bool => count($panduan) === 3)
+            ->assertViewMissing('daftarPeringkat')
+            ->assertViewMissing('penggunaSaatIni')
+            ->assertSee(route('user.ranking'), false)
+            ->assertSee('Botol Plastik')
+            ->assertSee('Botol Kaca')
+            ->assertSee('Kertas &amp; Koran', false)
+            ->assertSee('images/panduan-botol-plastik.jpg')
+            ->assertSee('images/panduan-botol-kaca.jpg')
+            ->assertSee('images/panduan-kertas-koran.jpg')
+            ->assertDontSee('Kontributor teratas')
+            ->assertDontSee('Peringkat bulan ini');
+    }
+
+    public function test_database_seeder_creates_demo_admin_and_waste_types_idempotently(): void
+    {
+        app(DatabaseSeeder::class)->run();
+        app(DatabaseSeeder::class)->run();
+
+        $admin = User::where('email', 'admin@ecobank.id')->firstOrFail();
+        $this->assertSame('admin', $admin->peran);
+        $this->assertDatabaseHas('pengurus', ['id_pengguna' => $admin->id_pengguna]);
+        $this->assertGreaterThan(0, WasteType::count());
     }
 
     private function makeUser(string $email, string $role = 'pengguna', ?string $name = null): User

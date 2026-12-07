@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Beranda — EcoBank')
-@section('description', 'Pantau saldo, harga sampah, peringkat, dan riwayat setoran EcoBank Anda.')
+@section('description', 'Pantau saldo, panduan setor sampah, harga sampah, dan riwayat setoran EcoBank Anda.')
 @section('body-class', 'app-page user-home-page')
 @section('page-id', 'user-home')
 @section('main-class', 'app-main user-home-main')
@@ -9,19 +9,6 @@
 @push('head')
     <link rel="preconnect" href="https://images.unsplash.com" />
 @endpush
-
-@php
-    $podiumOrder = [
-        2 => 'person-second',
-        1 => 'person-first',
-        3 => 'person-third',
-    ];
-    $rankState = $currentUser['hasPending']
-        ? 'Sementara'
-        : ($currentUser['hasContribution']
-            ? ($currentUser['rank'] ? 'Anda' : 'Di luar 100 besar')
-            : 'Belum setor');
-@endphp
 
 @section('content')
     <div class="user-welcome" id="beranda">
@@ -70,7 +57,7 @@
             <div class="balance-heading">
                 <span>Saldo</span><span class="balance-mark" aria-hidden="true">Rp</span>
             </div>
-            <strong data-user-balance>Rp {{ number_format($balance, 0, ',', '.') }}</strong>
+            <strong data-user-balance>Rp {{ number_format($saldoTersedia, 0, ',', '.') }}</strong>
             <p>Saldo EcoPoint yang sudah kamu kumpulkan.</p>
             <div class="balance-actions">
                 <a href="{{ route('user.history') }}">Lihat riwayat <span aria-hidden="true">→</span></a>
@@ -79,82 +66,32 @@
         </article>
     </section>
 
-    <section class="user-rankings" aria-label="Peringkat bulan ini">
-        <article class="user-podium">
-            <div class="user-section-heading">
-                <h2>Peringkat bulan ini</h2>
-                <p>Semua wilayah</p>
+    <section class="user-deposit-guides" aria-labelledby="deposit-guides-title">
+        <div class="deposit-guides-heading">
+            <div>
+                <p class="eyebrow eyebrow-green">Panduan setor sampah</p>
+                <h2 id="deposit-guides-title">Siapkan sampah dengan benar sebelum disetor</h2>
+                <p>Pilah, bersihkan, dan siapkan minimal 1 kg per jenis sampah agar proses penimbangan lebih cepat.</p>
             </div>
-            <div class="mini-podium" data-ranking-podium role="img"
-                aria-label="{{ $topContributors->isNotEmpty() ? 'Tiga kontributor teratas bulan ini; setoran menunggu verifikasi ditampilkan sementara' : 'Belum ada setoran disetujui bulan ini' }}">
-                @if ($topContributors->isNotEmpty())
-                    @foreach ($podiumOrder as $rank => $personClass)
-                        @if (isset($topRankings[$rank]))
-                            <span class="podium-person {{ $personClass }}"
-                                title="{{ $topRankings[$rank]['has_pending'] ? 'Termasuk setoran menunggu verifikasi' : 'Setoran disetujui' }}">
-                                <i>{{ $topRankings[$rank]['initials'] }}</i>
-                                <b>{{ $topRankings[$rank]['rank'] }}</b>
-                            </span>
-                        @endif
-                    @endforeach
-                    <span class="mini-podium-base base-second"></span>
-                    <span class="mini-podium-base base-first"></span>
-                    <span class="mini-podium-base base-third"></span>
-                @else
-                    <span class="ranking-widget-empty">Belum ada setoran disetujui bulan ini.</span>
-                @endif
-            </div>
-            <a class="rank-self" href="{{ route('user.ranking') }}">
-                <strong data-user-rank-state>{{ $rankState }}</strong>
-                <span data-user-rank-position>{{ $currentUser['rank'] ? '#' . $currentUser['rank'] : '—' }}</span>
-                <b data-user-rank-weight>{{ $currentUser['weight_label'] }} kg</b>
+            <a class="text-link" href="{{ route('user.deposit') }}">
+                Ajukan setoran <span aria-hidden="true">→</span>
             </a>
-            <a class="mini-board-link" href="{{ route('user.ranking') }}">
-                Lihat papan peringkat <span aria-hidden="true">→</span>
-            </a>
-        </article>
+        </div>
 
-        <article class="user-leaderboard">
-            <div class="user-section-heading user-heading-row">
-                <h2>Kontributor teratas</h2>
-                <span>Berat sampah</span>
-            </div>
-            <ol data-top-contributors>
-                @forelse ($topContributors as $entry)
-                    <li>
-                        <span>#{{ $entry['rank'] }}</span>
-                        <i class="leader-avatar">{{ $entry['initials'] }}</i>
-                        <strong>
-                            {{ $entry['name'] }}
-                            @if ($entry['has_pending'])
-                                <small class="leaderboard-pending">Ada setoran menunggu</small>
-                            @endif
-                        </strong>
-                        <b>{{ $entry['weight_label'] }} kg</b>
-                    </li>
-                @empty
-                    <li class="ranking-widget-empty">Belum ada kontributor bulan ini.</li>
-                @endforelse
-            </ol>
-        </article>
-
-        <article class="waste-leaderboard">
-            <div class="user-section-heading">
-                <h2>Jenis sampah<br />bulan ini</h2>
-                <p>Pantau jenis sampah yang paling banyak dikumpulkan.</p>
-            </div>
-            <ol data-user-waste-rankings>
-                @forelse ($wasteRankings as $item)
-                    <li>
-                        <span>{{ $item['name'] }}</span>
-                        <b>{{ $item['weight_label'] }} <small>kg</small></b>
-                    </li>
-                @empty
-                    <li class="ranking-widget-empty">Belum ada material terkumpul bulan ini.</li>
-                @endforelse
-            </ol>
-            <a href="{{ route('user.ranking') }}">Lihat semua <span aria-hidden="true">→</span></a>
-        </article>
+        <div class="deposit-guide-grid">
+            @foreach ($daftarPanduan as $panduan)
+                <article class="deposit-guide-card">
+                    <div class="deposit-guide-media">
+                        <img src="{{ asset($panduan['gambar']) }}" alt="{{ $panduan['alt'] }}" loading="lazy" />
+                    </div>
+                    <div class="deposit-guide-body">
+                        <span class="deposit-guide-tag">{{ $panduan['kategori'] }}</span>
+                        <h3>{{ $panduan['judul'] }}</h3>
+                        <p>{{ $panduan['deskripsi'] }}</p>
+                    </div>
+                </article>
+            @endforeach
+        </div>
     </section>
 
     <article class="user-news">

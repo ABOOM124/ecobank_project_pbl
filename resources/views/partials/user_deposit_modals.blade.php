@@ -1,10 +1,10 @@
 @php
-    $isEditError = old('_edit_action') && $errors->any();
-    $editMethod = old('deliveryMethod', 'self_delivery');
+    $adaGalatEdit = old('_edit_action') && $errors->any();
+    $metodeEdit = old('deliveryMethod', 'self_delivery');
 @endphp
 
 <dialog class="confirm-dialog weigh-dialog user-edit-dialog" data-user-edit-dialog
-    data-open-on-load="{{ $isEditError ? 'true' : 'false' }}" aria-labelledby="user-edit-title">
+    data-open-on-load="{{ $adaGalatEdit ? 'true' : 'false' }}" aria-labelledby="user-edit-title">
     <form method="POST" action="{{ old('_edit_action', '') }}" data-user-edit-form>
         @csrf
         @method('PUT')
@@ -16,7 +16,7 @@
         <p>Perubahan hanya dapat dilakukan sebelum setoran diproses pengurus. Berat akan ditentukan saat penimbangan.</p>
         <label for="user-edit-waste-type">Jenis sampah
             <select id="user-edit-waste-type" name="wasteTypeId" data-user-edit-type required>
-                @foreach ($wasteTypes as $item)
+                @foreach ($daftarJenisSampah as $item)
                     <option value="{{ $item->id_sampah }}" @selected((int) old('wasteTypeId') === (int) $item->id_sampah)>
                         {{ $item->nama_sampah }} · Rp {{ number_format((int) $item->harga_per_kg, 0, ',', '.') }}/kg
                     </option>
@@ -26,20 +26,20 @@
         <fieldset class="delivery-method-choice">
             <legend>Metode setoran</legend>
             <label>
-                <input type="radio" name="deliveryMethod" value="self_delivery" @checked($editMethod === 'self_delivery') required />
+                <input type="radio" name="deliveryMethod" value="self_delivery" @checked($metodeEdit === 'self_delivery') required />
                 <span><strong>Antar mandiri</strong></span>
             </label>
             <label>
-                <input type="radio" name="deliveryMethod" value="pickup" @checked($editMethod === 'pickup') />
+                <input type="radio" name="deliveryMethod" value="pickup" @checked($metodeEdit === 'pickup') />
                 <span><strong>Minta dijemput</strong></span>
             </label>
         </fieldset>
         <label class="pickup-address-field" data-user-edit-address-wrap for="user-edit-address"
-            @if ($editMethod !== 'pickup') hidden @endif>Alamat penjemputan
+            @if ($metodeEdit !== 'pickup') hidden @endif>Alamat penjemputan
             <textarea id="user-edit-address" name="pickupAddress" maxlength="255" rows="2"
-                @if ($editMethod === 'pickup') required @endif>{{ $isEditError ? old('pickupAddress') : '' }}</textarea>
+                @if ($metodeEdit === 'pickup') required @endif>{{ $adaGalatEdit ? old('pickupAddress') : '' }}</textarea>
         </label>
-        @if ($isEditError)
+        @if ($adaGalatEdit)
             <p class="weigh-feedback" data-user-edit-feedback role="status" aria-live="polite">{{ $errors->first() }}</p>
         @endif
         <div class="dialog-actions">

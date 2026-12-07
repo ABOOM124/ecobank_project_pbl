@@ -20,15 +20,18 @@
         items.forEach((item) => {
             const label = document.createElement("label");
             label.append(
-                document.createTextNode(`${item.name} · ${formatRupiah(item.unitPrice)}/kg`),
+                document.createTextNode(`${item.nama} · ${formatRupiah(item.hargaSatuan)}/kg`),
             );
 
             const input = document.createElement("input");
             input.type = "number";
-            input.name = `actualWeights[${Number(item.detailId)}]`;
-            input.min = "0.01";
+            input.lang = "en";
+            input.inputMode = "decimal";
+            input.name = `actualWeights[${Number(item.idDetail)}]`;
+            input.min = "1";
             input.max = "10000";
             input.step = "0.01";
+            input.placeholder = "Min. 1 kg (contoh: 5.2 atau 3.9)";
             input.required = true;
 
             label.append(input);
@@ -43,19 +46,19 @@
             const li = document.createElement("li");
             const span = document.createElement("span");
             const strong = document.createElement("strong");
-            strong.textContent = item.name;
+            strong.textContent = item.nama;
 
             const small = document.createElement("small");
-            const berat = Number(item.weight) > 0 ? formatBerat(item.weight) : "Belum ditimbang";
-            small.textContent = `${item.category} · ${berat} · ${formatRupiah(item.unitPrice)}/kg`;
+            const berat = Number(item.berat) > 0 ? formatBerat(item.berat) : "Belum ditimbang";
+            small.textContent = `${item.kategori} · ${berat} · ${formatRupiah(item.hargaSatuan)}/kg`;
 
             const nilai = document.createElement("b");
             if (status === "approved") {
-                nilai.textContent = formatRupiah(item.value);
+                nilai.textContent = formatRupiah(item.nilai);
             } else if (status === "cancelled") {
                 nilai.textContent = "—";
-            } else if (Number(item.weight) > 0) {
-                nilai.textContent = `Estimasi ${formatRupiah(item.value)}`;
+            } else if (Number(item.berat) > 0) {
+                nilai.textContent = `Estimasi ${formatRupiah(item.nilai)}`;
             } else {
                 nilai.textContent = "Menunggu timbang";
             }

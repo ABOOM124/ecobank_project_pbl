@@ -7,9 +7,9 @@
 
 @php
     $formatBerat = static fn (float $berat): string => (rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0') . ' kg';
-    $oldWasteTypeIds = array_map('intval', (array) old('wasteTypeIds', []));
-    $oldDeliveryMethod = old('deliveryMethod', 'self_delivery');
-    $selectedCount = count($oldWasteTypeIds);
+    $pilihanSampahLama = array_map('intval', (array) old('wasteTypeIds', []));
+    $metodeLama = old('deliveryMethod', 'self_delivery');
+    $jumlahDipilih = count($pilihanSampahLama);
 @endphp
 
 @section('content')
@@ -37,12 +37,12 @@
             <span class="price-updated"><i></i> Harga aktif</span>
         </div>
         <div class="user-price-grid">
-            @foreach (config('ecobank.kategori_sampah') as $category)
+            @foreach (config('ecobank.kategori_sampah') as $kategori)
                 @php
-                    $items = $wasteTypesByCategory->get($category, collect());
+                    $daftarItem = $jenisSampahPerKategori->get($kategori, collect());
                 @endphp
                 <article class="user-price-category">
-                    <h3>{{ $category }}</h3>
+                    <h3>{{ $kategori }}</h3>
                     <table>
                         <thead>
                             <tr>
@@ -50,8 +50,8 @@
                                 <th>Harga /kg</th>
                             </tr>
                         </thead>
-                        <tbody data-user-price-list="{{ $category }}">
-                            @forelse ($items as $item)
+                        <tbody data-user-price-list="{{ $kategori }}">
+                            @forelse ($daftarItem as $item)
                                 <tr>
                                     <td>{{ $item->nama_sampah }}</td>
                                     <td>Rp {{ number_format((int) $item->harga_per_kg, 0, ',', '.') }}</td>
@@ -72,7 +72,7 @@
         <div class="user-section-heading">
             <p class="eyebrow eyebrow-green">Permintaan baru</p>
             <h2 id="deposit-title">Ajukan setoran</h2>
-            <p>Pilih semua jenis sampah yang akan disetorkan. Berat ditimbang oleh pengurus, lalu saldo masuk setelah dikonfirmasi.</p>
+            <p>Pilih semua jenis sampah yang akan disetorkan. Berat minimal <strong>1 kg per jenis sampah</strong>, ditimbang oleh pengurus, lalu saldo masuk setelah dikonfirmasi.</p>
         </div>
         <form class="deposit-request-form" method="POST" action="{{ route('user.deposit.store') }}" data-deposit-form>
             @csrf
@@ -80,17 +80,17 @@
                 <summary>
                     <span>Jenis sampah</span>
                     <span class="waste-type-picker-selection" data-deposit-selected>
-                        {{ $selectedCount > 0 ? $selectedCount . ' jenis dipilih' : 'Pilih jenis sampah' }}
+                        {{ $jumlahDipilih > 0 ? $jumlahDipilih . ' jenis dipilih' : 'Pilih jenis sampah' }}
                     </span>
                 </summary>
                 <label class="waste-type-search" for="deposit-type-search">Cari jenis sampah
                     <input id="deposit-type-search" type="search" placeholder="Cari jenis..." data-waste-search />
                 </label>
                 <div class="waste-type-options" data-deposit-types>
-                    @forelse ($wasteTypes as $item)
+                    @forelse ($daftarJenisSampah as $item)
                         <label class="waste-type-option">
                             <input type="checkbox" name="wasteTypeIds[]" value="{{ $item->id_sampah }}"
-                                @checked(in_array((int) $item->id_sampah, $oldWasteTypeIds, true)) />
+                                @checked(in_array((int) $item->id_sampah, $pilihanSampahLama, true)) />
                             <span>
                                 <strong>{{ $item->nama_sampah }}</strong>
                                 <small>Rp {{ number_format((int) $item->harga_per_kg, 0, ',', '.') }}/kg</small>
@@ -109,12 +109,12 @@
                 <legend>Metode setoran</legend>
                 <label>
                     <input type="radio" name="deliveryMethod" value="self_delivery"
-                        @checked($oldDeliveryMethod === 'self_delivery') />
+                        @checked($metodeLama === 'self_delivery') />
                     <span><strong>Antar mandiri</strong><small>Bawa sampah ke bank sampah</small></span>
                 </label>
                 <label>
                     <input type="radio" name="deliveryMethod" value="pickup"
-                        @checked($oldDeliveryMethod === 'pickup') />
+                        @checked($metodeLama === 'pickup') />
                     <span><strong>Minta dijemput</strong><small>Pengurus mengonfirmasi penjemputan</small></span>
                 </label>
             </fieldset>
@@ -123,10 +123,10 @@
             @enderror
 
             <label class="pickup-address-field" data-pickup-address-wrap for="pickup-address"
-                @if ($oldDeliveryMethod !== 'pickup') hidden @endif>Alamat penjemputan
+                @if ($metodeLama !== 'pickup') hidden @endif>Alamat penjemputan
                 <textarea id="pickup-address" name="pickupAddress" maxlength="255" rows="2"
                     placeholder="Nama jalan, nomor rumah, kelurahan"
-                    @if ($oldDeliveryMethod === 'pickup') required @endif>{{ old('pickupAddress') }}</textarea>
+                    @if ($metodeLama === 'pickup') required @endif>{{ old('pickupAddress') }}</textarea>
             </label>
             @error('pickupAddress')
                 <small class="field-error-inline">{{ $message }}</small>
@@ -161,26 +161,26 @@
                     </tr>
                 </thead>
                 <tbody class="user-history-list" data-deposit-requests>
-                    @forelse ($pendingDeposits as $transaksi)
+                    @forelse ($daftarSetoranMenunggu as $transaksi)
                         @php
-                            $sudahDitimbang = $transaksi['weight'] > 0;
-                            $teksBerat = $sudahDitimbang ? $formatBerat($transaksi['weight']) : 'Belum ditimbang';
+                            $sudahDitimbang = $transaksi['berat'] > 0;
+                            $teksBerat = $sudahDitimbang ? $formatBerat($transaksi['berat']) : 'Belum ditimbang';
                             $teksNilai = $transaksi['status'] === 'approved'
-                                ? 'Rp ' . number_format($transaksi['value'], 0, ',', '.')
+                                ? 'Rp ' . number_format($transaksi['nilai'], 0, ',', '.')
                                 : ($transaksi['status'] === 'cancelled'
                                     ? '—'
                                     : ($sudahDitimbang
-                                        ? 'Estimasi Rp ' . number_format($transaksi['value'], 0, ',', '.')
+                                        ? 'Estimasi Rp ' . number_format($transaksi['nilai'], 0, ',', '.')
                                         : 'Menunggu timbang'));
                         @endphp
                         <tr>
-                            <td>{{ $transaksi['date'] }}</td>
+                            <td>{{ $transaksi['tanggal'] }}</td>
                             <td>
                                 <button class="table-action view-waste-types" type="button"
                                     data-user-view-waste-types
-                                    data-waste-types-summary="{{ count($transaksi['items']) }} jenis sampah"
+                                    data-waste-types-summary="{{ count($transaksi['daftarItem']) }} jenis sampah"
                                     data-waste-types-status="{{ $transaksi['status'] }}"
-                                    data-waste-types-items="{{ json_encode($transaksi['items'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}">
+                                    data-waste-types-items="{{ json_encode($transaksi['daftarItem'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}">
                                     Lihat jenis sampah
                                 </button>
                                 <small>{{ $transaksi['id'] }}</small>
@@ -188,9 +188,9 @@
                             <td>{{ $teksBerat }}</td>
                             <td>
                                 <span class="history-status status-{{ $transaksi['status'] }}">
-                                    @switch($transaksi['stage'])
+                                    @switch($transaksi['tahap'])
                                         @case('requested')
-                                            {{ $transaksi['deliveryMethod'] === 'pickup' ? 'Menunggu konfirmasi penjemputan' : 'Menunggu sampah diantar' }}
+                                            {{ $transaksi['metodePengiriman'] === 'pickup' ? 'Menunggu konfirmasi penjemputan' : 'Menunggu sampah diantar' }}
                                             @break
                                         @case('pickup_confirmed')
                                             Penjemputan dikonfirmasi
@@ -205,20 +205,20 @@
                             </td>
                             <td>{{ $teksNilai }}</td>
                             <td>
-                                @if ($transaksi['canEdit'] || $transaksi['canCancel'])
+                                @if ($transaksi['bisaEdit'] || $transaksi['bisaBatal'])
                                     <div class="table-actions">
-                                        @if ($transaksi['canEdit'])
+                                        @if ($transaksi['bisaEdit'])
                                             <button class="table-action" type="button"
                                                 data-user-edit-open
-                                                data-action-url="{{ route('user.transactions.update', $transaksi['dbId']) }}"
-                                                data-waste-type-id="{{ $transaksi['wasteTypeId'] }}"
-                                                data-delivery-method="{{ $transaksi['deliveryMethod'] }}"
-                                                data-pickup-address="{{ $transaksi['pickupAddress'] ?? '' }}">
+                                                data-action-url="{{ route('user.transactions.update', $transaksi['idDatabase']) }}"
+                                                data-waste-type-id="{{ $transaksi['idSampahUtama'] }}"
+                                                data-delivery-method="{{ $transaksi['metodePengiriman'] }}"
+                                                data-pickup-address="{{ $transaksi['alamatJemput'] ?? '' }}">
                                                 Edit
                                             </button>
                                         @endif
-                                        @if ($transaksi['canCancel'])
-                                            <form method="POST" action="{{ route('user.transactions.cancel', $transaksi['dbId']) }}"
+                                        @if ($transaksi['bisaBatal'])
+                                            <form method="POST" action="{{ route('user.transactions.cancel', $transaksi['idDatabase']) }}"
                                                 data-confirm-message="Batalkan setoran {{ $transaksi['id'] }}?">
                                                 @csrf
                                                 @method('PUT')
@@ -243,7 +243,7 @@
 @endsection
 
 @push('modals')
-    @include('partials.user_deposit_modals', ['wasteTypes' => $wasteTypes])
+    @include('partials.user_deposit_modals', ['daftarJenisSampah' => $daftarJenisSampah])
 @endpush
 
 @push('scripts')

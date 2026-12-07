@@ -6,10 +6,17 @@
 @section('footer-tagline', 'Mengubah sampah menjadi harapan.')
 
 @php
-    $statusLabels = [
+    $labelStatusTransfer = [
         'pending' => 'Menunggu pemeriksaan',
         'approved' => 'Disetujui · menunggu transfer',
         'paid' => 'Dana sudah dikirim',
+        'rejected' => 'Ditolak',
+        'cancelled' => 'Dibatalkan',
+    ];
+    $labelStatusTunai = [
+        'pending' => 'Menunggu pemeriksaan',
+        'approved' => 'Disetujui · siap diambil tunai',
+        'paid' => 'Sudah diserahkan tunai',
         'rejected' => 'Ditolak',
         'cancelled' => 'Dibatalkan',
     ];
@@ -20,7 +27,7 @@
         <div>
             <p class="eyebrow eyebrow-green">Keuangan anggota</p>
             <h1>Permintaan penarikan</h1>
-            <p>Periksa rekening, setujui permintaan, lalu tandai terkirim setelah transfer benar-benar dilakukan.</p>
+            <p>Periksa tujuan pencairan (rekening atau ambil tunai Cash), setujui permintaan, lalu tandai selesai setelah dana dikirim atau diserahkan.</p>
         </div>
     </div>
 
@@ -38,18 +45,18 @@
         <div class="panel-heading">
             <div>
                 <h2 id="withdrawal-admin-title">Semua permintaan</h2>
-                <p data-withdrawal-admin-count>{{ $withdrawals->count() }} dari {{ $totalCount }} permintaan</p>
+                <p data-withdrawal-admin-count>{{ $daftarPenarikan->count() }} dari {{ $totalPermintaan }} permintaan</p>
             </div>
             <form method="GET" action="{{ route('admin.withdrawals') }}">
                 <label class="filter-select">
                     <span class="sr-only">Filter status penarikan</span>
                     <select name="status" onchange="this.form.submit()" data-withdrawal-admin-filter>
-                        <option value="all" @selected($statusFilter === 'all')>Semua status</option>
-                        <option value="pending" @selected($statusFilter === 'pending')>Menunggu pemeriksaan</option>
-                        <option value="approved" @selected($statusFilter === 'approved')>Disetujui, belum dikirim</option>
-                        <option value="paid" @selected($statusFilter === 'paid')>Sudah dikirim</option>
-                        <option value="rejected" @selected($statusFilter === 'rejected')>Ditolak</option>
-                        <option value="cancelled" @selected($statusFilter === 'cancelled')>Dibatalkan user</option>
+                        <option value="all" @selected($filterStatus === 'all')>Semua status</option>
+                        <option value="pending" @selected($filterStatus === 'pending')>Menunggu pemeriksaan</option>
+                        <option value="approved" @selected($filterStatus === 'approved')>Disetujui, belum selesai</option>
+                        <option value="paid" @selected($filterStatus === 'paid')>Sudah dikirim / diserahkan</option>
+                        <option value="rejected" @selected($filterStatus === 'rejected')>Ditolak</option>
+                        <option value="cancelled" @selected($filterStatus === 'cancelled')>Dibatalkan user</option>
                     </select>
                 </label>
             </form>
@@ -61,39 +68,47 @@
                         <th>Permintaan</th>
                         <th>Anggota</th>
                         <th>Nominal</th>
-                        <th>Rekening tujuan</th>
+                        <th>Tujuan pencairan</th>
                         <th>Status</th>
                         <th>Tindakan</th>
                     </tr>
                 </thead>
                 <tbody data-withdrawal-admin-list>
-                    @forelse ($withdrawals as $item)
+                    @forelse ($daftarPenarikan as $item)
+                        @php
+                            $labelStatus = $item['adalahTunai'] ? $labelStatusTunai : $labelStatusTransfer;
+                        @endphp
                         <tr>
                             <td>
-                                <strong>{{ $item['code'] }}</strong>
-                                <small>{{ $item['createdAtLabel'] }}</small>
+                                <strong>{{ $item['kode'] }}</strong>
+                                <small>{{ $item['waktuDibuat'] }}</small>
                             </td>
-                            <td>{{ $item['userName'] ?: 'Anggota' }}</td>
-                            <td><strong>Rp {{ number_format($item['amount'], 0, ',', '.') }}</strong></td>
+                            <td>{{ $item['namaPengguna'] ?: 'Anggota' }}</td>
+                            <td><strong>Rp {{ number_format($item['jumlah'], 0, ',', '.') }}</strong></td>
                             <td>
-                                <strong>{{ $item['payoutBank'] }} · {{ $item['accountNumber'] }}</strong>
-                                <small>{{ $item['accountName'] }}</small>
+                                @if ($item['adalahTunai'])
+                                    <strong>Cash · Ambil tunai di Bank Sampah</strong>
+                                    <small>Penerima: {{ $item['namaRekening'] }}</small>
+                                @else
+                                    <strong>{{ $item['bankTujuan'] }} · {{ $item['nomorRekening'] }}</strong>
+                                    <small>{{ $item['namaRekening'] }}</small>
+                                @endif
                             </td>
                             <td>
                                 <span class="withdrawal-status status-{{ $item['status'] }}">
-                                    {{ $statusLabels[$item['status']] ?? $item['status'] }}
+                                    {{ $labelStatus[$item['status']] ?? $item['status'] }}
                                 </span>
-                                @if ($item['rejectionReason'])
-                                    <small class="withdrawal-reason">{{ $item['rejectionReason'] }}</small>
+                                @if ($item['alasanPenolakan'])
+                                    <small class="withdrawal-reason">{{ $item['alasanPenolakan'] }}</small>
                                 @endif
-                                @if ($item['transferReference'])
-                                    <small>Ref: {{ $item['transferReference'] }}</small>
+                                @if ($item['referensiTransfer'])
+                                    <small>{{ $item['adalahTunai'] ? 'Catatan' : 'Ref' }}: {{ $item['referensiTransfer'] }}</small>
                                 @endif
                             </td>
                             <td class="withdrawal-admin-actions">
                                 @if ($item['status'] === 'pending')
                                     <form method="POST" action="{{ route('admin.withdrawals.update', $item['id']) }}"
-                                        data-confirm-message="Setujui penarikan ini? Saldo anggota tetap ditahan sampai transfer dikirim.">
+                                        data-confirm-message="{{ $item['adalahTunai'] ? 'Setujui penarikan tunai ini? Anggota dapat mengambil dana tunai di Bank Sampah.' : 'Setujui penarikan ini? Saldo anggota tetap ditahan sampai transfer dikirim.' }}">
                                         @csrf
                                         @method('PUT')
                                         <input type="hidden" name="action" value="approve" />
@@ -102,15 +117,19 @@
                                     <button class="table-action cancel" type="button"
                                         data-open-reject-withdrawal
                                         data-action-url="{{ route('admin.withdrawals.update', $item['id']) }}"
-                                        data-copy="Tolak penarikan {{ $item['code'] }} milik {{ $item['userName'] ?: 'Anggota' }}.">
+                                        data-copy="Tolak penarikan {{ $item['kode'] }} milik {{ $item['namaPengguna'] ?: 'Anggota' }}.">
                                         Tolak
                                     </button>
                                 @elseif ($item['status'] === 'approved')
                                     <button class="table-action" type="button"
                                         data-open-paid-withdrawal
                                         data-action-url="{{ route('admin.withdrawals.update', $item['id']) }}"
-                                        data-copy="Pastikan transfer {{ $item['code'] }} (Rp {{ number_format($item['amount'], 0, ',', '.') }}) sudah benar-benar dilakukan.">
-                                        Tandai terkirim
+                                        data-modal-title="{{ $item['adalahTunai'] ? 'Tandai dana diserahkan tunai?' : 'Tandai dana terkirim?' }}"
+                                        data-copy="{{ $item['adalahTunai'] ? 'Pastikan dana tunai ' . $item['kode'] . ' (Rp ' . number_format($item['jumlah'], 0, ',', '.') . ') sudah diserahkan langsung kepada ' . $item['namaRekening'] . '.' : 'Pastikan transfer ' . $item['kode'] . ' (Rp ' . number_format($item['jumlah'], 0, ',', '.') . ') sudah benar-benar dilakukan.' }}"
+                                        data-reference-label="{{ $item['adalahTunai'] ? 'Catatan serah terima / kwitansi (opsional)' : 'Nomor referensi transfer (opsional)' }}"
+                                        data-reference-placeholder="{{ $item['adalahTunai'] ? 'Contoh: Diterima langsung di loket Bank Sampah' : 'Contoh: TRF-20261202-001' }}"
+                                        data-submit-label="{{ $item['adalahTunai'] ? 'Tandai diserahkan tunai' : 'Tandai terkirim' }}">
+                                        {{ $item['adalahTunai'] ? 'Tandai diserahkan tunai' : 'Tandai terkirim' }}
                                     </button>
                                 @else
                                     —
@@ -154,15 +173,16 @@
             @method('PUT')
             <input type="hidden" name="action" value="mark_paid" />
             <span class="confirm-icon" aria-hidden="true">✓</span>
-            <h2 id="paid-withdrawal-title">Tandai dana terkirim?</h2>
+            <h2 id="paid-withdrawal-title" data-paid-title>Tandai dana terkirim?</h2>
             <p data-paid-copy>Pastikan transfer sudah benar-benar dilakukan.</p>
-            <label for="withdrawal-transfer-ref">Nomor referensi transfer (opsional)
+            <label for="withdrawal-transfer-ref">
+                <span data-paid-ref-label>Nomor referensi transfer (opsional)</span>
                 <input id="withdrawal-transfer-ref" name="reference" type="text" maxlength="100"
                     placeholder="Contoh: TRF-20261202-001" />
             </label>
             <div class="dialog-actions">
                 <button class="button button-secondary" type="button" data-dialog-close>Batal</button>
-                <button class="button button-primary" type="submit">Tandai terkirim</button>
+                <button class="button button-primary" type="submit" data-paid-submit>Tandai terkirim</button>
             </div>
         </form>
     </dialog>

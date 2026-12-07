@@ -38,14 +38,14 @@
             const li = document.createElement("li");
             const span = document.createElement("span");
             const strong = document.createElement("strong");
-            strong.textContent = item.name;
+            strong.textContent = item.nama;
 
             const small = document.createElement("small");
-            const berat = Number(item.weight) > 0 ? formatBerat(item.weight) : "Belum ditimbang";
-            small.textContent = `${item.category} · ${berat} · ${formatRupiah(item.unitPrice)}/kg`;
+            const berat = Number(item.berat) > 0 ? formatBerat(item.berat) : "Belum ditimbang";
+            small.textContent = `${item.kategori} · ${berat} · ${formatRupiah(item.hargaSatuan)}/kg`;
 
             const nilai = document.createElement("b");
-            nilai.textContent = formatRupiah(item.value);
+            nilai.textContent = formatRupiah(item.nilai);
 
             span.append(strong, small);
             li.append(span, nilai);

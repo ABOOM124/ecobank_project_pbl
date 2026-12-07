@@ -11,7 +11,7 @@
         <div>
             <p class="eyebrow eyebrow-green">Data anggota</p>
             <h1>Anggota bank sampah</h1>
-            <p>{{ number_format($members->total(), 0, ',', '.') }} anggota terdaftar</p>
+            <p>{{ number_format($daftarAnggota->total(), 0, ',', '.') }} anggota terdaftar</p>
         </div>
         <a class="button button-primary" href="{{ route('admin.history') }}">
             Lihat riwayat <span aria-hidden="true">→</span>
@@ -22,11 +22,11 @@
         <form class="directory-toolbar" method="get" action="{{ route('admin.members') }}">
             <label class="search-field directory-search">
                 <span aria-hidden="true">⌕</span>
-                <input type="search" name="q" value="{{ $search }}"
+                <input type="search" name="q" value="{{ $pencarian }}"
                     placeholder="Cari nama, email, telepon, atau wilayah" aria-label="Cari anggota" />
             </label>
             <button class="button button-primary" type="submit">Cari anggota</button>
-            @if ($search !== '')
+            @if ($pencarian !== '')
                 <a class="button button-secondary" href="{{ route('admin.members') }}">Hapus filter</a>
             @endif
         </form>
@@ -45,23 +45,23 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($members as $member)
+                    @forelse ($daftarAnggota as $anggota)
                         <tr>
                             <td>
-                                <strong>{{ $member->name }}</strong>
-                                <small class="member-email">{{ $member->email }}</small>
+                                <strong>{{ $anggota->nama }}</strong>
+                                <small class="member-email">{{ $anggota->email }}</small>
                             </td>
-                            <td>{{ $member->phone }}</td>
-                            <td>{{ $member->district ?: '—' }}</td>
-                            <td>{{ number_format($member->transaction_count, 0, ',', '.') }}</td>
-                            <td>{{ number_format($member->pending_count, 0, ',', '.') }}</td>
-                            <td>{{ number_format((float) $member->approved_weight, 2, ',', '.') }} kg</td>
-                            <td>Rp {{ number_format((int) $member->approved_value, 0, ',', '.') }}</td>
+                            <td>{{ $anggota->telepon }}</td>
+                            <td>{{ $anggota->kecamatan ?: '—' }}</td>
+                            <td>{{ number_format($anggota->jumlah_transaksi, 0, ',', '.') }}</td>
+                            <td>{{ number_format($anggota->jumlah_menunggu, 0, ',', '.') }}</td>
+                            <td>{{ number_format((float) $anggota->berat_disetujui, 2, ',', '.') }} kg</td>
+                            <td>Rp {{ number_format((int) $anggota->nilai_disetujui, 0, ',', '.') }}</td>
                         </tr>
                     @empty
                         <tr>
                             <td colspan="7" class="directory-empty">
-                                {{ $search !== '' ? 'Anggota tidak ditemukan.' : 'Belum ada anggota terdaftar.' }}
+                                {{ $pencarian !== '' ? 'Anggota tidak ditemukan.' : 'Belum ada anggota terdaftar.' }}
                             </td>
                         </tr>
                     @endforelse
@@ -69,10 +69,10 @@
             </table>
         </div>
 
-        @if ($members->hasPages())
+        @if ($daftarAnggota->hasPages())
             <div class="directory-pagination">
-                <span>Menampilkan {{ $members->firstItem() }}–{{ $members->lastItem() }} dari {{ $members->total() }}</span>
-                <div>{{ $members->links() }}</div>
+                <span>Menampilkan {{ $daftarAnggota->firstItem() }}–{{ $daftarAnggota->lastItem() }} dari {{ $daftarAnggota->total() }}</span>
+                <div>{{ $daftarAnggota->links() }}</div>
             </div>
         @endif
     </section>

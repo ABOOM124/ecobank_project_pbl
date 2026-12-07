@@ -533,6 +533,19 @@ button {
     font-size: 8px;
 }
 
+.chart-bars[data-chart-period="12m"] .chart-column {
+    width: 8.33%;
+    gap: 5px;
+}
+
+.chart-bars[data-chart-period="12m"] .chart-column>span {
+    width: min(22px, 75%);
+}
+
+.chart-bars[data-chart-period="12m"] .chart-column small {
+    font-size: 8.5px;
+}
+
 .chart-feedback {
     margin: 4px 0 0;
     color: #9a5a28;
@@ -3255,12 +3268,33 @@ button {
     background: #fbfdfb;
 }
 
-.weigh-dialog input {
+.weigh-dialog input,
+.weigh-dialog select,
+.weigh-dialog textarea {
+    width: 100%;
     min-height: 42px;
     border: 1px solid #d4e1d8;
     border-radius: 8px;
     padding: 0 10px;
+    background: #fff;
+    color: var(--ink);
     font: inherit;
+    font-weight: 500;
+}
+
+.weigh-dialog textarea {
+    min-height: 76px;
+    padding: 9px 10px;
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.weigh-dialog input:focus-visible,
+.weigh-dialog select:focus-visible,
+.weigh-dialog textarea:focus-visible {
+    border-color: #63aa77;
+    outline: 0;
+    box-shadow: 0 0 0 3px rgba(38, 152, 87, 0.13);
 }
 
 .weigh-feedback {
@@ -6321,4 +6355,254 @@ button:active,
 .filter-submit-btn {
     min-height: 37px;
     padding: 0 14px;
+}
+
+
+/* Petunjuk desimal & berat minimal di popup timbang pengurus */
+.weigh-hint {
+    margin: 12px 0 0;
+    border: 1px solid #d2e7d8;
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: #f2faf4;
+    color: #1f4f3c;
+    font-size: 11px;
+    line-height: 1.5;
+    text-align: left;
+}
+
+.weigh-hint strong {
+    color: #0b4b3f;
+}
+
+.weigh-hint ul {
+    margin: 6px 0 0;
+    padding-left: 17px;
+    display: grid;
+    gap: 4px;
+}
+
+/* Opsi penarikan Cash (tunai) */
+.withdrawal-account-fields {
+    display: grid;
+    gap: 9px;
+}
+
+.withdrawal-account-fields > label {
+    margin-top: 5px;
+    color: #355548;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.withdrawal-cash-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border: 1px solid #cfe7d7;
+    border-radius: 11px;
+    margin: 4px 0;
+    padding: 12px;
+    background: #eef8f1;
+    color: #15573c;
+}
+
+.withdrawal-cash-info > span {
+    font-size: 17px;
+    line-height: 1.2;
+}
+
+.withdrawal-cash-info p {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    font-size: 12px;
+}
+
+.withdrawal-cash-info small {
+    color: #3a6b55;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.withdrawal-cash-info[hidden],
+.withdrawal-account-fields[hidden],
+.withdrawal-save-account[hidden] {
+    display: none;
+}
+
+/* Section 3 kartu panduan setor sampah di Beranda pengguna */
+.user-deposit-guides {
+    margin-bottom: 19px;
+}
+
+.deposit-guides-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.deposit-guides-heading h2 {
+    margin: 0 0 4px;
+    color: #172622;
+    font-size: 18px;
+    letter-spacing: -0.35px;
+    line-height: 1.25;
+}
+
+.deposit-guides-heading > div > p:last-child {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.deposit-guide-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.deposit-guide-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #e4ebe5;
+    border-radius: 15px;
+    background: #fff;
+    box-shadow: var(--shadow);
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.deposit-guide-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 32px rgba(24, 58, 45, 0.1);
+}
+
+.deposit-guide-media {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    overflow: hidden;
+    background: #e8f6ec;
+}
+
+.deposit-guide-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.deposit-guide-body {
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    padding: 15px 16px 17px;
+}
+
+.deposit-guide-tag {
+    display: inline-flex;
+    width: max-content;
+    align-items: center;
+    border-radius: 999px;
+    padding: 4px 10px;
+    background: var(--green-soft);
+    color: var(--green);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.deposit-guide-body h3 {
+    margin: 2px 0 0;
+    color: #172622;
+    font-size: 15px;
+    letter-spacing: -0.25px;
+    line-height: 1.3;
+}
+
+.deposit-guide-body p {
+    margin: 0;
+    color: #5e6f67;
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+@media (max-width: 900px) {
+    .deposit-guide-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .deposit-guide-grid .deposit-guide-card:last-child {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 640px) {
+    .deposit-guides-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .deposit-guide-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .deposit-guide-grid .deposit-guide-card:last-child {
+        grid-column: auto;
+    }
+}
+
+
+/* Halaman error 404 bertema EcoBank */
+.error-page {
+    display: grid;
+    place-items: center;
+    padding: 24px;
+}
+
+.error-shell {
+    width: min(100%, 440px);
+}
+
+.error-card {
+    display: grid;
+    gap: 10px;
+    border: 1px solid #e4ebe5;
+    border-radius: 18px;
+    padding: 32px 28px;
+    background: #fff;
+    box-shadow: var(--shadow);
+    text-align: center;
+}
+
+.error-card .brand {
+    margin-bottom: 6px;
+}
+
+.error-card h1 {
+    margin: 0;
+    color: #172622;
+    font-size: 24px;
+    letter-spacing: -0.5px;
+}
+
+.error-card > p:not(.eyebrow) {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.error-actions {
+    margin-top: 10px;
+    display: flex;
+    justify-content: center;
 }

@@ -51,7 +51,7 @@ class AppServiceProvider extends ServiceProvider
                     ->count();
             }
 
-            $view->with('pendingTransactionCount', $jumlahMenunggu);
+            $view->with('jumlahTransaksiMenunggu', $jumlahMenunggu);
         });
     }
 }

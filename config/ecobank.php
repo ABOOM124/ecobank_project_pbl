@@ -27,6 +27,7 @@ return [
     ],
 
     'metode_penarikan' => [
+        'Cash',
         'BCA',
         'BRI',
         'BNI',
@@ -40,4 +41,6 @@ return [
     ],
 
     'minimal_penarikan' => 5000,
+
+    'minimal_berat_kg' => 1,
 ];

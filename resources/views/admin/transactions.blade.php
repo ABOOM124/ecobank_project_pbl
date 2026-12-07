@@ -22,7 +22,7 @@
             return 'Dibatalkan';
         }
 
-        return 'Pending · ' . ($labelTahap[$transaksi['stage']] ?? 'Menunggu proses');
+        return 'Pending · ' . ($labelTahap[$transaksi['tahap']] ?? 'Menunggu proses');
     };
 @endphp
 
@@ -41,46 +41,46 @@
     <section class="panel transaction-report report-toolbar" aria-label="Periode rekap dan ekspor transaksi">
         <form method="get" action="{{ route('admin.transactions') }}">
             <label for="transaction-report-month">Rekap bulan</label>
-            <input id="transaction-report-month" type="month" name="month" value="{{ $reportMonth }}" data-report-month required />
-            @if ($search !== '')
-                <input type="hidden" name="q" value="{{ $search }}" />
+            <input id="transaction-report-month" type="month" name="month" value="{{ $bulanLaporan }}" data-report-month required />
+            @if ($pencarian !== '')
+                <input type="hidden" name="q" value="{{ $pencarian }}" />
             @endif
-            @if ($stageFilter !== 'all')
-                <input type="hidden" name="stage" value="{{ $stageFilter }}" />
+            @if ($filterTahap !== 'all')
+                <input type="hidden" name="stage" value="{{ $filterTahap }}" />
             @endif
-            @if ($typeFilter !== 'all')
-                <input type="hidden" name="type" value="{{ $typeFilter }}" />
+            @if ($filterKategori !== 'all')
+                <input type="hidden" name="type" value="{{ $filterKategori }}" />
             @endif
             <button class="button button-secondary" type="submit">Tampilkan</button>
         </form>
-        <a class="button button-primary" href="{{ route('admin.reports.export', ['month' => $reportMonth]) }}">
+        <a class="button button-primary" href="{{ route('admin.reports.export', ['month' => $bulanLaporan]) }}">
             Unduh CSV <span aria-hidden="true">↓</span>
         </a>
     </section>
 
-    <section class="stats-grid transaction-stats" aria-label="Rekap transaksi bulan {{ $reportMonth }}">
+    <section class="stats-grid transaction-stats" aria-label="Rekap transaksi bulan {{ $bulanLaporan }}">
         <article class="stat-card stat-feature">
             <span class="stat-icon">↗</span>
             <p>Total transaksi</p>
-            <strong data-report-transaction-count>{{ number_format($monthSummary['transactionCount'], 0, ',', '.') }}</strong>
+            <strong data-report-transaction-count>{{ number_format($ringkasanBulan['jumlahTransaksi'], 0, ',', '.') }}</strong>
             <small>Pada bulan terpilih</small>
         </article>
         <article class="stat-card">
             <span class="stat-icon stat-icon-green">♻</span>
             <p>Sampah terkumpul</p>
-            <strong><span data-report-approved-weight>{{ number_format($monthSummary['approvedWeight'], 2, ',', '.') }}</span> kg</strong>
+            <strong><span data-report-approved-weight>{{ number_format($ringkasanBulan['beratDisetujui'], 2, ',', '.') }}</span> kg</strong>
             <small>Setoran disetujui</small>
         </article>
         <article class="stat-card">
             <span class="stat-icon stat-icon-yellow">◷</span>
             <p>Menunggu verifikasi</p>
-            <strong data-report-pending-count>{{ number_format($monthSummary['pendingCount'], 0, ',', '.') }}</strong>
+            <strong data-report-pending-count>{{ number_format($ringkasanBulan['jumlahMenunggu'], 0, ',', '.') }}</strong>
             <small>Pada bulan terpilih</small>
         </article>
         <article class="stat-card">
             <span class="stat-icon stat-icon-blue">Rp</span>
             <p>Nilai setoran disetujui</p>
-            <strong data-report-approved-value>Rp {{ number_format($monthSummary['approvedValue'], 0, ',', '.') }}</strong>
+            <strong data-report-approved-value>Rp {{ number_format($ringkasanBulan['nilaiDisetujui'], 0, ',', '.') }}</strong>
             <small>Pada bulan terpilih</small>
         </article>
     </section>
@@ -92,38 +92,38 @@
                     <h2>Setoran masuk</h2>
                     <p>Kelola permintaan setoran dari pengguna</p>
                 </div>
-                <span class="pending-badge"><i></i><span data-pending-label>{{ $totalActivePendingCount }} menunggu</span></span>
+                <span class="pending-badge"><i></i><span data-pending-label>{{ $totalAntrianAktif }} menunggu</span></span>
             </div>
 
             <form class="transaction-controls" method="GET" action="{{ route('admin.transactions') }}">
-                <input type="hidden" name="month" value="{{ $reportMonth }}" />
+                <input type="hidden" name="month" value="{{ $bulanLaporan }}" />
                 <label class="search-field transaction-search">
                     <span aria-hidden="true">⌕</span>
-                    <input type="search" name="q" value="{{ $search }}"
+                    <input type="search" name="q" value="{{ $pencarian }}"
                         placeholder="Cari nama atau ID..." aria-label="Cari transaksi" data-transaction-search />
                 </label>
                 <label class="filter-select">
                     <span class="sr-only">Filter tahap proses</span>
                     <select name="stage" onchange="this.form.submit()" data-stage-filter>
-                        <option value="all" @selected($stageFilter === 'all')>Semua tahap aktif</option>
-                        <option value="requested" @selected($stageFilter === 'requested')>Permintaan baru</option>
-                        <option value="pickup_confirmed" @selected($stageFilter === 'pickup_confirmed')>Jemput dikonfirmasi</option>
-                        <option value="weighing" @selected($stageFilter === 'weighing')>Menunggu penimbangan</option>
+                        <option value="all" @selected($filterTahap === 'all')>Semua tahap aktif</option>
+                        <option value="requested" @selected($filterTahap === 'requested')>Permintaan baru</option>
+                        <option value="pickup_confirmed" @selected($filterTahap === 'pickup_confirmed')>Jemput dikonfirmasi</option>
+                        <option value="weighing" @selected($filterTahap === 'weighing')>Menunggu penimbangan</option>
                     </select>
                 </label>
                 <label class="filter-select">
                     <span class="sr-only">Filter jenis sampah</span>
                     <select name="type" onchange="this.form.submit()" data-type-filter>
-                        <option value="all" @selected($typeFilter === 'all')>Semua sampah</option>
+                        <option value="all" @selected($filterKategori === 'all')>Semua sampah</option>
                         @foreach (config('ecobank.kategori_sampah') as $kategori)
-                            <option value="{{ $kategori }}" @selected($typeFilter === $kategori)>{{ $kategori }}</option>
+                            <option value="{{ $kategori }}" @selected($filterKategori === $kategori)>{{ $kategori }}</option>
                         @endforeach
                     </select>
                 </label>
                 <button class="button button-secondary filter-submit-btn" type="submit">Cari</button>
-                @if ($search !== '' || $stageFilter !== 'all' || $typeFilter !== 'all')
+                @if ($pencarian !== '' || $filterTahap !== 'all' || $filterKategori !== 'all')
                     <a class="button button-secondary filter-submit-btn"
-                        href="{{ route('admin.transactions', ['month' => $reportMonth]) }}">Reset</a>
+                        href="{{ route('admin.transactions', ['month' => $bulanLaporan]) }}">Reset</a>
                 @endif
             </form>
 
@@ -137,7 +137,7 @@
                 </p>
             @endif
 
-            @if ($pendingTransactions->isNotEmpty())
+            @if ($daftarAntrian->isNotEmpty())
                 <div class="table-scroll">
                     <table class="transaction-table">
                         <thead>
@@ -153,78 +153,78 @@
                             </tr>
                         </thead>
                         <tbody data-transaction-rows>
-                            @foreach ($pendingTransactions as $transaksi)
+                            @foreach ($daftarAntrian as $transaksi)
                                 @php
-                                    if ($transaksi['stage'] === 'weighing') {
-                                        $nextAction = 'finalize_weighing';
-                                        $nextLabel = 'Konfirmasi berat';
-                                    } elseif ($transaksi['deliveryMethod'] === 'pickup' && $transaksi['stage'] === 'requested') {
-                                        $nextAction = 'confirm_pickup';
-                                        $nextLabel = 'Konfirmasi jemput';
+                                    if ($transaksi['tahap'] === 'weighing') {
+                                        $aksiBerikutnya = 'finalize_weighing';
+                                        $labelAksiBerikutnya = 'Konfirmasi berat';
+                                    } elseif ($transaksi['metodePengiriman'] === 'pickup' && $transaksi['tahap'] === 'requested') {
+                                        $aksiBerikutnya = 'confirm_pickup';
+                                        $labelAksiBerikutnya = 'Konfirmasi jemput';
                                     } else {
-                                        $nextAction = 'start_weighing';
-                                        $nextLabel = 'Mulai timbang';
+                                        $aksiBerikutnya = 'start_weighing';
+                                        $labelAksiBerikutnya = 'Mulai timbang';
                                     }
 
-                                    $teksBerat = $transaksi['weight'] > 0 ? $formatBerat($transaksi['weight']) : 'Belum ditimbang';
-                                    $teksNilai = $transaksi['weight'] > 0
-                                        ? 'Estimasi Rp ' . number_format($transaksi['value'], 0, ',', '.')
+                                    $teksBerat = $transaksi['berat'] > 0 ? $formatBerat($transaksi['berat']) : 'Belum ditimbang';
+                                    $teksNilai = $transaksi['berat'] > 0
+                                        ? 'Estimasi Rp ' . number_format($transaksi['nilai'], 0, ',', '.')
                                         : 'Menunggu timbang';
-                                    $itemsJson = json_encode($transaksi['items'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP);
+                                    $jsonDaftarItem = json_encode($transaksi['daftarItem'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP);
                                 @endphp
                                 <tr>
                                     <td>
                                         <div class="user-cell">
-                                            <span class="user-avatar">{{ $transaksi['avatar'] }}</span>
-                                            <span>{{ $transaksi['name'] }}<small>{{ $transaksi['id'] }}</small></span>
+                                            <span class="user-avatar">{{ $transaksi['ikon'] }}</span>
+                                            <span>{{ $transaksi['nama'] }}<small>{{ $transaksi['id'] }}</small></span>
                                         </div>
                                     </td>
                                     <td>
                                         <button class="table-action view-waste-types" type="button"
                                             data-view-waste-types
-                                            data-waste-types-summary="{{ $transaksi['name'] }} · {{ count($transaksi['items']) }} jenis sampah"
+                                            data-waste-types-summary="{{ $transaksi['nama'] }} · {{ count($transaksi['daftarItem']) }} jenis sampah"
                                             data-waste-types-status="{{ $transaksi['status'] }}"
-                                            data-waste-types-items="{{ $itemsJson }}">
+                                            data-waste-types-items="{{ $jsonDaftarItem }}">
                                             Lihat jenis sampah
                                         </button>
                                     </td>
                                     <td class="transaction-service-cell">
-                                        @if ($transaksi['deliveryMethod'] === 'pickup')
+                                        @if ($transaksi['metodePengiriman'] === 'pickup')
                                             <strong>Jemput</strong>
-                                            <small>{{ $transaksi['pickupAddress'] ?: 'Alamat belum diisi' }}</small>
-                                            <small>{{ $transaksi['userPhone'] ?: ($transaksi['userDistrict'] ?: '') }}</small>
+                                            <small>{{ $transaksi['alamatJemput'] ?: 'Alamat belum diisi' }}</small>
+                                            <small>{{ $transaksi['teleponPengguna'] ?: ($transaksi['kecamatanPengguna'] ?: '') }}</small>
                                         @else
                                             <strong>Antar mandiri</strong>
                                         @endif
                                     </td>
                                     <td>{{ $teksBerat }}</td>
                                     <td>{{ $teksNilai }}</td>
-                                    <td>{{ $transaksi['date'] }}</td>
+                                    <td>{{ $transaksi['tanggal'] }}</td>
                                     <td>
                                         <span class="status-tag {{ $transaksi['status'] }}">{{ $labelStatus($transaksi) }}</span>
                                     </td>
                                     <td>
                                         <div class="table-actions">
-                                            @if ($nextAction === 'finalize_weighing')
+                                            @if ($aksiBerikutnya === 'finalize_weighing')
                                                 <button class="table-action" type="button"
                                                     data-open-weigh
-                                                    data-action-url="{{ route('admin.transactions.update', $transaksi['dbId']) }}"
-                                                    data-weigh-summary="{{ $transaksi['name'] }} · timbang setiap jenis sampah secara terpisah."
-                                                    data-weigh-items="{{ $itemsJson }}">
-                                                    {{ $nextLabel }}
+                                                    data-action-url="{{ route('admin.transactions.update', $transaksi['idDatabase']) }}"
+                                                    data-weigh-summary="{{ $transaksi['nama'] }} · timbang setiap jenis sampah secara terpisah."
+                                                    data-weigh-items="{{ $jsonDaftarItem }}">
+                                                    {{ $labelAksiBerikutnya }}
                                                 </button>
                                             @else
-                                                <form method="POST" action="{{ route('admin.transactions.update', $transaksi['dbId']) }}">
+                                                <form method="POST" action="{{ route('admin.transactions.update', $transaksi['idDatabase']) }}">
                                                     @csrf
                                                     @method('PUT')
-                                                    <input type="hidden" name="action" value="{{ $nextAction }}" />
-                                                    <button class="table-action" type="submit">{{ $nextLabel }}</button>
+                                                    <input type="hidden" name="action" value="{{ $aksiBerikutnya }}" />
+                                                    <button class="table-action" type="submit">{{ $labelAksiBerikutnya }}</button>
                                                 </form>
                                             @endif
                                             <button class="table-action cancel" type="button"
                                                 data-open-cancel
-                                                data-action-url="{{ route('admin.transactions.update', $transaksi['dbId']) }}"
-                                                data-confirm-copy="Setoran {{ $transaksi['name'] }} ({{ $transaksi['code'] }}) akan dibatalkan.">
+                                                data-action-url="{{ route('admin.transactions.update', $transaksi['idDatabase']) }}"
+                                                data-confirm-copy="Setoran {{ $transaksi['nama'] }} ({{ $transaksi['kode'] }}) akan dibatalkan.">
                                                 Batalkan
                                             </button>
                                         </div>
@@ -244,7 +244,7 @@
 
             <div class="table-footer">
                 <span data-transaction-count>
-                    Menampilkan {{ $pendingTransactions->count() }} dari {{ $totalActivePendingCount }} setoran yang belum selesai
+                    Menampilkan {{ $daftarAntrian->count() }} dari {{ $totalAntrianAktif }} setoran yang belum selesai
                 </span>
                 <span class="pagination-label">EcoBank · Setoran sampah</span>
             </div>
@@ -259,25 +259,25 @@
             </div>
         </div>
         <div class="recent-list" data-recent-transactions>
-            @forelse ($recentTransactions as $transaksi)
+            @forelse ($transaksiTerbaru as $transaksi)
                 @php
                     $disetujui = $transaksi['status'] === 'approved';
-                    $teksBerat = $transaksi['weight'] > 0 ? $formatBerat($transaksi['weight']) : 'Belum ditimbang';
+                    $teksBerat = $transaksi['berat'] > 0 ? $formatBerat($transaksi['berat']) : 'Belum ditimbang';
                 @endphp
                 <div class="recent-row">
                     <span class="recent-icon">♻</span>
-                    <strong>{{ $transaksi['detail'] }}</strong>
-                    <small>{{ $transaksi['name'] }} · {{ $teksBerat }}</small>
-                    <time>{{ $transaksi['date'] }}</time>
+                    <strong>{{ $transaksi['rincian'] }}</strong>
+                    <small>{{ $transaksi['nama'] }} · {{ $teksBerat }}</small>
+                    <time>{{ $transaksi['tanggal'] }}</time>
                     @if ($disetujui)
-                        <b class="amount-positive">+ Rp {{ number_format($transaksi['value'], 0, ',', '.') }}</b>
+                        <b class="amount-positive">+ Rp {{ number_format($transaksi['nilai'], 0, ',', '.') }}</b>
                     @else
                         <b>{{ $labelStatus($transaksi) }}</b>
                     @endif
                 </div>
             @empty
                 <p class="inline-notice">
-                    {{ $hasAnyTransactions ? 'Tidak ada transaksi pada bulan yang dipilih.' : 'Belum ada transaksi tercatat.' }}
+                    {{ $adaTransaksi ? 'Tidak ada transaksi pada bulan yang dipilih.' : 'Belum ada transaksi tercatat.' }}
                 </p>
             @endforelse
         </div>
@@ -308,6 +308,13 @@
             <span class="confirm-icon">⚖</span>
             <h2 id="weigh-dialog-title">Konfirmasi hasil timbang</h2>
             <p data-weigh-summary>Masukkan berat aktual untuk setiap jenis sampah.</p>
+            <div class="weigh-hint" role="note">
+                <strong>Petunjuk pengisian berat:</strong>
+                <ul>
+                    <li>Berat minimal adalah <strong>1 kg</strong> untuk masing-masing jenis sampah.</li>
+                    <li>Jika berat berupa angka berkoma/desimal, wajib gunakan tanda <strong>titik (.)</strong> sebagai pemisah desimal, contohnya <strong>5.2</strong> atau <strong>3.9</strong> (jangan pakai koma).</li>
+                </ul>
+            </div>
             <div class="weigh-items" data-weigh-items></div>
             <div class="dialog-actions">
                 <button class="button button-secondary" type="button" data-weigh-cancel>Kembali</button>

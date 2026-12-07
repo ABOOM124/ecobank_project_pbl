@@ -48,15 +48,15 @@
                 <dl class="profile-side-stats">
                     <div>
                         <dt>Total transaksi</dt>
-                        <dd data-admin-total-transactions>{{ number_format($adminStats['totalTransactions'], 0, ',', '.') }}</dd>
+                        <dd data-admin-total-transactions>{{ number_format($statistikAdmin['totalTransaksi'], 0, ',', '.') }}</dd>
                     </div>
                     <div>
                         <dt>Menunggu</dt>
-                        <dd data-admin-pending>{{ number_format($adminStats['pendingTransactions'], 0, ',', '.') }}</dd>
+                        <dd data-admin-pending>{{ number_format($statistikAdmin['transaksiMenunggu'], 0, ',', '.') }}</dd>
                     </div>
                     <div>
                         <dt>Berat disetujui</dt>
-                        <dd><span data-admin-weight>{{ $formatBerat($adminStats['totalWeight']) }}</span> kg</dd>
+                        <dd><span data-admin-weight>{{ $formatBerat($statistikAdmin['totalBerat']) }}</span> kg</dd>
                     </div>
                 </dl>
                 <button class="button button-primary profile-edit-button" type="button" data-profile-edit-open>Edit profil</button>
@@ -68,15 +68,15 @@
                 <dl class="profile-side-stats">
                     <div>
                         <dt>Saldo</dt>
-                        <dd data-user-profile-balance>Rp {{ number_format($userStats['balance'], 0, ',', '.') }}</dd>
+                        <dd data-user-profile-balance>Rp {{ number_format($statistikAnggota['saldo'], 0, ',', '.') }}</dd>
                     </div>
                     <div>
                         <dt>Total setoran</dt>
-                        <dd><span data-user-profile-weight>{{ $formatBerat($userStats['approvedWeight']) }}</span> kg</dd>
+                        <dd><span data-user-profile-weight>{{ $formatBerat($statistikAnggota['beratDisetujui']) }}</span> kg</dd>
                     </div>
                     <div>
                         <dt>Peringkat bulan ini</dt>
-                        <dd data-user-profile-rank>{{ $userStats['rank'] ? '#' . $userStats['rank'] : '—' }}</dd>
+                        <dd data-user-profile-rank>{{ $statistikAnggota['peringkat'] ? '#' . $statistikAnggota['peringkat'] : '—' }}</dd>
                     </div>
                 </dl>
                 <button class="button button-primary profile-edit-button" type="button" data-profile-edit-open>Edit profil</button>
@@ -117,7 +117,7 @@
                         <a class="profile-row" href="{{ route('admin.transactions') }}">
                             <span class="profile-row-icon">▣</span>
                             <span class="profile-row-copy"><strong>Setoran menunggu</strong><small>Transaksi yang perlu diperiksa</small></span>
-                            <span class="profile-row-badge" data-admin-pending>{{ number_format($adminStats['pendingTransactions'], 0, ',', '.') }}</span>
+                            <span class="profile-row-badge" data-admin-pending>{{ number_format($statistikAdmin['transaksiMenunggu'], 0, ',', '.') }}</span>
                             <span class="profile-row-arrow">›</span>
                         </a>
                         <a class="profile-row" href="{{ route('admin.members') }}">
@@ -139,7 +139,7 @@
                             <span class="profile-row-icon">◷</span>
                             <span class="profile-row-copy">
                                 <strong>Verifikasi transaksi</strong>
-                                <small>Nilai disetujui <span data-admin-value>Rp {{ number_format($adminStats['totalValue'], 0, ',', '.') }}</span></small>
+                                <small>Nilai disetujui <span data-admin-value>Rp {{ number_format($statistikAdmin['totalNilai'], 0, ',', '.') }}</span></small>
                             </span>
                             <span class="profile-row-arrow">›</span>
                         </a>
@@ -174,13 +174,13 @@
                             <span class="profile-row-icon">◉</span>
                             <span class="profile-row-copy">
                                 <strong>Saldo dan setoran</strong>
-                                <small>Saldo tersedia <span data-user-profile-inline-balance>Rp {{ number_format($userStats['balance'], 0, ',', '.') }}</span></small>
+                                <small>Saldo tersedia <span data-user-profile-inline-balance>Rp {{ number_format($statistikAnggota['saldo'], 0, ',', '.') }}</span></small>
                             </span>
                             <span class="profile-row-arrow">›</span>
                         </a>
                         <a class="profile-row" href="{{ route('user.withdrawals') }}">
                             <span class="profile-row-icon">↗</span>
-                            <span class="profile-row-copy"><strong>Tarik saldo</strong><small>Ajukan penarikan ke rekening bank atau e-wallet</small></span>
+                            <span class="profile-row-copy"><strong>Tarik saldo</strong><small>Ajukan penarikan ke rekening bank, e-wallet, atau tunai</small></span>
                             <span class="profile-row-arrow">›</span>
                         </a>
                         <button class="profile-row" type="button" data-profile-edit-open data-focus-password>
@@ -196,13 +196,13 @@
                         <a class="profile-row" href="{{ route('user.history') }}">
                             <span class="profile-row-icon">▤</span>
                             <span class="profile-row-copy"><strong>Riwayat transaksi</strong><small>Setoran sampah dan saldo masuk</small></span>
-                            <span class="profile-row-badge" data-user-profile-pending>{{ number_format($userStats['pendingCount'], 0, ',', '.') }} menunggu</span>
+                            <span class="profile-row-badge" data-user-profile-pending>{{ number_format($statistikAnggota['jumlahMenunggu'], 0, ',', '.') }} menunggu</span>
                             <span class="profile-row-arrow">›</span>
                         </a>
                         <a class="profile-row" href="{{ route('user.history') }}">
                             <span class="profile-row-icon">↓</span>
                             <span class="profile-row-copy"><strong>Saldo terkumpul</strong><small>Lihat setoran yang sudah disetujui</small></span>
-                            <strong class="profile-row-value" data-user-profile-inline-balance>Rp {{ number_format($userStats['balance'], 0, ',', '.') }}</strong>
+                            <strong class="profile-row-value" data-user-profile-inline-balance>Rp {{ number_format($statistikAnggota['saldo'], 0, ',', '.') }}</strong>
                             <span class="profile-row-arrow">›</span>
                         </a>
                     </div>

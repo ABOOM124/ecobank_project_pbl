@@ -108,10 +108,22 @@
                     Terhubung dengan komunitas dan titik bank sampah di sekitar Anda.
                 </p>
             </div>
+            @php
+                $formatBeratPublik = static fn (float $berat): string => (rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0') . ' kg';
+            @endphp
             <div class="impact-grid">
-                <div class="impact-stat"><strong>1.200+</strong><span>Pengguna aktif</span></div>
-                <div class="impact-stat"><strong>84,6 kg</strong><span>Sampah terkumpul bulan ini</span></div>
-                <div class="impact-stat"><strong>32</strong><span>Transaksi minggu ini</span></div>
+                <div class="impact-stat">
+                    <strong>{{ number_format($statistikPublik['jumlahPengguna'], 0, ',', '.') }}</strong>
+                    <span>Pengguna aktif</span>
+                </div>
+                <div class="impact-stat">
+                    <strong>{{ $formatBeratPublik($statistikPublik['beratBulanIni']) }}</strong>
+                    <span>Sampah terkumpul bulan ini</span>
+                </div>
+                <div class="impact-stat">
+                    <strong>{{ number_format($statistikPublik['transaksiMingguIni'], 0, ',', '.') }}</strong>
+                    <span>Transaksi minggu ini</span>
+                </div>
             </div>
             <div class="map-card" role="img" aria-label="Ilustrasi peta titik layanan bank sampah">
                 <span class="map-road road-one"></span>

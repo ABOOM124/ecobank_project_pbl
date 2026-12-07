@@ -30,10 +30,13 @@
                     menciptakan lingkungan yang lebih bersih.
                 </p>
             </div>
+            @php
+                $formatBeratMasuk = static fn (float $berat): string => (rtrim(rtrim(number_format($berat, 2, ',', '.'), '0'), ',') ?: '0') . ' kg';
+            @endphp
             <div class="auth-impact" aria-label="Dampak EcoBank">
-                <div><strong>8.5K+</strong><span>Sampah Terkumpul</span></div>
-                <div><strong>1.3K+</strong><span>Pengguna</span></div>
-                <div><strong>3.4K+</strong><span>Setoran</span></div>
+                <div><strong>{{ $formatBeratMasuk($statistikMasuk['totalBeratSampah']) }}</strong><span>Sampah Terkumpul</span></div>
+                <div><strong>{{ number_format($statistikMasuk['jumlahPengguna'], 0, ',', '.') }}</strong><span>Pengguna</span></div>
+                <div><strong>{{ number_format($statistikMasuk['jumlahSetoran'], 0, ',', '.') }}</strong><span>Setoran</span></div>
             </div>
         </section>
 

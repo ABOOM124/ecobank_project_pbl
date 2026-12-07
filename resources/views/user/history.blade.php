@@ -28,15 +28,15 @@
     <section class="history-stats" aria-label="Ringkasan setoran">
         <article>
             <span>Total setoran disetujui</span>
-            <strong><span data-history-weight>{{ $formatBeratAngka($summary['approvedWeight']) }}</span> kg</strong>
+            <strong><span data-history-weight>{{ $formatBeratAngka($ringkasan['beratDisetujui']) }}</span> kg</strong>
         </article>
         <article>
             <span>Saldo tersedia</span>
-            <strong data-history-value>Rp {{ number_format($summary['balance'], 0, ',', '.') }}</strong>
+            <strong data-history-value>Rp {{ number_format($ringkasan['saldo'], 0, ',', '.') }}</strong>
         </article>
         <article>
             <span>Menunggu konfirmasi</span>
-            <strong data-history-pending>{{ $summary['pendingCount'] }} setoran</strong>
+            <strong data-history-pending>{{ $ringkasan['jumlahMenunggu'] }} setoran</strong>
         </article>
     </section>
 
@@ -68,26 +68,26 @@
                     </tr>
                 </thead>
                 <tbody class="user-history-list" data-full-history>
-                    @forelse ($transactions as $transaksi)
+                    @forelse ($daftarTransaksi as $transaksi)
                         @php
-                            $sudahDitimbang = $transaksi['weight'] > 0;
-                            $teksBerat = $sudahDitimbang ? $formatBerat($transaksi['weight']) : 'Belum ditimbang';
+                            $sudahDitimbang = $transaksi['berat'] > 0;
+                            $teksBerat = $sudahDitimbang ? $formatBerat($transaksi['berat']) : 'Belum ditimbang';
                             $teksNilai = $transaksi['status'] === 'approved'
-                                ? 'Rp ' . number_format($transaksi['value'], 0, ',', '.')
+                                ? 'Rp ' . number_format($transaksi['nilai'], 0, ',', '.')
                                 : ($transaksi['status'] === 'cancelled'
                                     ? '—'
                                     : ($sudahDitimbang
-                                        ? 'Estimasi Rp ' . number_format($transaksi['value'], 0, ',', '.')
+                                        ? 'Estimasi Rp ' . number_format($transaksi['nilai'], 0, ',', '.')
                                         : 'Menunggu timbang'));
                         @endphp
                         <tr>
-                            <td>{{ $transaksi['date'] }}</td>
+                            <td>{{ $transaksi['tanggal'] }}</td>
                             <td>
                                 <button class="table-action view-waste-types" type="button"
                                     data-user-view-waste-types
-                                    data-waste-types-summary="{{ count($transaksi['items']) }} jenis sampah"
+                                    data-waste-types-summary="{{ count($transaksi['daftarItem']) }} jenis sampah"
                                     data-waste-types-status="{{ $transaksi['status'] }}"
-                                    data-waste-types-items="{{ json_encode($transaksi['items'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}">
+                                    data-waste-types-items="{{ json_encode($transaksi['daftarItem'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}">
                                     Lihat jenis sampah
                                 </button>
                                 <small>{{ $transaksi['id'] }}</small>
@@ -100,9 +100,9 @@
                                     @elseif ($transaksi['status'] === 'cancelled')
                                         Dibatalkan
                                     @else
-                                        @switch($transaksi['stage'])
+                                        @switch($transaksi['tahap'])
                                             @case('requested')
-                                                {{ $transaksi['deliveryMethod'] === 'pickup' ? 'Menunggu konfirmasi penjemputan' : 'Menunggu sampah diantar' }}
+                                                {{ $transaksi['metodePengiriman'] === 'pickup' ? 'Menunggu konfirmasi penjemputan' : 'Menunggu sampah diantar' }}
                                                 @break
                                             @case('pickup_confirmed')
                                                 Penjemputan dikonfirmasi
@@ -118,20 +118,20 @@
                             </td>
                             <td>{{ $teksNilai }}</td>
                             <td>
-                                @if ($transaksi['canEdit'] || $transaksi['canCancel'])
+                                @if ($transaksi['bisaEdit'] || $transaksi['bisaBatal'])
                                     <div class="table-actions">
-                                        @if ($transaksi['canEdit'])
+                                        @if ($transaksi['bisaEdit'])
                                             <button class="table-action" type="button"
                                                 data-user-edit-open
-                                                data-action-url="{{ route('user.transactions.update', $transaksi['dbId']) }}"
-                                                data-waste-type-id="{{ $transaksi['wasteTypeId'] }}"
-                                                data-delivery-method="{{ $transaksi['deliveryMethod'] }}"
-                                                data-pickup-address="{{ $transaksi['pickupAddress'] ?? '' }}">
+                                                data-action-url="{{ route('user.transactions.update', $transaksi['idDatabase']) }}"
+                                                data-waste-type-id="{{ $transaksi['idSampahUtama'] }}"
+                                                data-delivery-method="{{ $transaksi['metodePengiriman'] }}"
+                                                data-pickup-address="{{ $transaksi['alamatJemput'] ?? '' }}">
                                                 Edit
                                             </button>
                                         @endif
-                                        @if ($transaksi['canCancel'])
-                                            <form method="POST" action="{{ route('user.transactions.cancel', $transaksi['dbId']) }}"
+                                        @if ($transaksi['bisaBatal'])
+                                            <form method="POST" action="{{ route('user.transactions.cancel', $transaksi['idDatabase']) }}"
                                                 data-confirm-message="Batalkan setoran {{ $transaksi['id'] }}?">
                                                 @csrf
                                                 @method('PUT')
@@ -156,7 +156,7 @@
 @endsection
 
 @push('modals')
-    @include('partials.user_deposit_modals', ['wasteTypes' => $wasteTypes])
+    @include('partials.user_deposit_modals', ['daftarJenisSampah' => $daftarJenisSampah])
 @endpush
 
 @push('scripts')

@@ -30,7 +30,7 @@
             @if ($adalahAdmin)
                 <a class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">Beranda</a>
                 <a class="{{ request()->routeIs('admin.transactions') ? 'active' : '' }}" href="{{ route('admin.transactions') }}">
-                    Transaksi <span class="nav-count" data-pending-count>{{ $pendingTransactionCount ?? 0 }}</span>
+                    Transaksi <span class="nav-count" data-pending-count>{{ $jumlahTransaksiMenunggu ?? 0 }}</span>
                 </a>
                 <a class="{{ request()->routeIs('admin.history') ? 'active' : '' }}" href="{{ route('admin.history') }}">Riwayat</a>
                 <a class="{{ request()->routeIs('admin.ranking') ? 'active' : '' }}" href="{{ route('admin.ranking') }}">Peringkat</a>

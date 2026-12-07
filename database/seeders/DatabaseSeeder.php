@@ -2,12 +2,29 @@
 
 namespace Database\Seeders;
 
+use App\Models\User;
 use Illuminate\Database\Seeder;
 
+/**
+ * Seeder utama EcoBank: mengisi katalog jenis sampah dan akun admin bawaan untuk demo lokal.
+ */
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
         $this->call(WasteTypeSeeder::class);
+
+        // Buat akun admin bawaan jika belum ada (aman dijalankan berulang kali).
+        User::firstOrCreate(
+            ['email' => 'admin@ecobank.id'],
+            [
+                'nama' => 'Admin EcoBank',
+                'alamat' => 'Bank Sampah EcoBank, Batam Kota',
+                'telepon' => '081200000001',
+                'kecamatan' => 'Batam Kota',
+                'password' => 'admin12345',
+                'peran' => 'admin',
+            ],
+        );
     }
 }

@@ -1,7 +1,8 @@
 /**
  * Interaksi UI ringan halaman Penarikan Saldo (pengguna dan admin).
- * - Pengguna: tombol nominal cepat, pratinjau ringkasan penarikan, dan scroll riwayat.
- * - Admin: buka/tutup modal tolak penarikan dan modal tandai dana terkirim.
+ * - Pengguna: tombol nominal cepat, toggle opsi tunai (Cash) vs transfer,
+ *   pratinjau ringkasan penarikan, dan scroll riwayat.
+ * - Admin: buka/tutup modal tolak penarikan dan modal tandai dana terkirim/diserahkan tunai.
  * Tanpa fetch API maupun innerHTML.
  */
 (() => {
@@ -17,6 +18,65 @@
         const bankInput = form?.elements.namedItem("payoutBank");
         const numberInput = form?.elements.namedItem("accountNumber");
         const nameInput = form?.elements.namedItem("accountName");
+        const saveCheckbox = form?.elements.namedItem("saveAccount");
+
+        const cashInfo = document.querySelector("[data-withdrawal-cash-info]");
+        const accountWrap = document.querySelector("[data-withdrawal-account-wrap]");
+        const saveWrap = document.querySelector("[data-withdrawal-save-wrap]");
+        const nameLabel = document.querySelector("[data-account-name-label]");
+        const nameHint = document.querySelector("[data-account-name-hint]");
+        const noticeCopy = document.querySelector("[data-withdrawal-notice-copy]");
+        const destLabel = document.querySelector("[data-withdrawal-destination-label]");
+
+        const isCash = () => bankInput?.value === "Cash";
+
+        const perbaruiModeMetode = () => {
+            const modeTunai = isCash();
+
+            if (cashInfo) cashInfo.hidden = !modeTunai;
+            if (accountWrap) accountWrap.hidden = modeTunai;
+            if (saveWrap) saveWrap.hidden = modeTunai;
+
+            if (numberInput) {
+                numberInput.required = !modeTunai;
+                if (!modeTunai && !numberInput.value && form?.dataset.savedAccountNumber) {
+                    numberInput.value = form.dataset.savedAccountNumber;
+                }
+            }
+
+            if (saveCheckbox && modeTunai) {
+                saveCheckbox.checked = false;
+            }
+
+            if (nameLabel) {
+                nameLabel.textContent = modeTunai
+                    ? "Nama penerima tunai"
+                    : "Nama pemilik rekening";
+            }
+            if (nameInput) {
+                nameInput.placeholder = modeTunai
+                    ? "Nama penerima saat mengambil tunai"
+                    : "Nama sesuai rekening";
+                if (modeTunai && !nameInput.value && form?.dataset.userName) {
+                    nameInput.value = form.dataset.userName;
+                } else if (!modeTunai && !nameInput.value && form?.dataset.savedAccountName) {
+                    nameInput.value = form.dataset.savedAccountName;
+                }
+            }
+            if (nameHint) {
+                nameHint.textContent = modeTunai
+                    ? "Pastikan nama sesuai dengan penerima yang akan mengambil dana tunai di Bank Sampah."
+                    : "Pastikan nama sesuai dengan pemilik rekening agar penarikan tidak ditolak.";
+            }
+            if (noticeCopy) {
+                noticeCopy.textContent = modeTunai
+                    ? "Dana tunai dapat diambil di Bank Sampah setelah admin menyetujui permintaan penarikanmu."
+                    : "Dana dikirim setelah admin menyetujui, maksimal 1×24 jam kerja. Kami kabari lewat status penarikan.";
+            }
+            if (destLabel) {
+                destLabel.textContent = modeTunai ? "Metode pengambilan" : "Rekening tujuan";
+            }
+        };
 
         const renderRingkasan = () => {
             const nominal = Math.max(0, Number(amountInput?.value) || 0);
@@ -34,18 +94,29 @@
 
             const bank = bankInput?.value || "";
             const nomor = numberInput?.value.trim() || "";
+            const nama = nameInput?.value.trim() || "";
+
+            if (isCash()) {
+                if (elDest) elDest.textContent = "Cash · Ambil tunai di Bank Sampah";
+                if (elDestName) elDestName.textContent = nama ? `Penerima: ${nama}` : "";
+                return;
+            }
+
             if (elDest) {
                 elDest.textContent = bank
                     ? `${bank}${nomor ? ` · ${nomor}` : ""}`
                     : "Belum dipilih";
             }
-            if (elDestName) elDestName.textContent = nameInput?.value.trim() || "";
+            if (elDestName) elDestName.textContent = nama;
         };
 
-        [amountInput, bankInput, numberInput, nameInput].forEach((input) => {
+        [amountInput, numberInput, nameInput].forEach((input) => {
             input?.addEventListener("input", renderRingkasan);
         });
-        bankInput?.addEventListener("change", renderRingkasan);
+        bankInput?.addEventListener("change", () => {
+            perbaruiModeMetode();
+            renderRingkasan();
+        });
 
         document.querySelectorAll("[data-withdrawal-quick]").forEach((btn) => {
             btn.addEventListener("click", () => {
@@ -79,6 +150,7 @@
             }
         };
 
+        perbaruiModeMetode();
         renderRingkasan();
         aturScroll();
         window.addEventListener("resize", aturScroll);
@@ -107,8 +179,25 @@
             if (paidBtn && paidDialog && paidForm) {
                 paidForm.action = paidBtn.dataset.actionUrl || "";
                 paidForm.reset();
+                const title = paidDialog.querySelector("[data-paid-title]");
                 const copy = paidDialog.querySelector("[data-paid-copy]");
+                const refLabel = paidDialog.querySelector("[data-paid-ref-label]");
+                const submitBtn = paidDialog.querySelector("[data-paid-submit]");
+
+                if (title && paidBtn.dataset.modalTitle) {
+                    title.textContent = paidBtn.dataset.modalTitle;
+                }
                 if (copy) copy.textContent = paidBtn.dataset.copy || "";
+                if (refLabel && paidBtn.dataset.referenceLabel) {
+                    refLabel.textContent = paidBtn.dataset.referenceLabel;
+                }
+                if (paidForm.elements.reference && paidBtn.dataset.referencePlaceholder) {
+                    paidForm.elements.reference.placeholder = paidBtn.dataset.referencePlaceholder;
+                }
+                if (submitBtn && paidBtn.dataset.submitLabel) {
+                    submitBtn.textContent = paidBtn.dataset.submitLabel;
+                }
+
                 paidDialog.showModal();
                 paidForm.elements.reference?.focus();
             }

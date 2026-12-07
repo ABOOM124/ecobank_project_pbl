@@ -12,7 +12,7 @@
         'Logam' => ['deskripsi' => 'Logam dan kaleng bekas', 'ikon' => '⚙', 'kelas' => 'category-orange'],
         'Kaca' => ['deskripsi' => 'Botol dan wadah kaca', 'ikon' => '◇', 'kelas' => 'category-purple'],
     ];
-    $hasFormErrors = $errors->hasAny(['name', 'category', 'price']) && old('_form_action');
+    $adaGalatForm = $errors->hasAny(['name', 'category', 'price']) && old('_form_action');
 @endphp
 
 @section('content')
@@ -34,18 +34,18 @@
         <form class="price-toolbar-form" method="GET" action="{{ route('admin.prices') }}">
             <label class="search-field">
                 <span aria-hidden="true">⌕</span>
-                <input type="search" name="q" value="{{ $search }}"
+                <input type="search" name="q" value="{{ $pencarian }}"
                     placeholder="Cari jenis sampah..." aria-label="Cari jenis sampah" data-price-search />
             </label>
             <button class="button button-secondary filter-submit-btn" type="submit">Cari</button>
-            @if ($search !== '')
+            @if ($pencarian !== '')
                 <a class="button button-secondary filter-submit-btn" href="{{ route('admin.prices') }}">Reset</a>
             @endif
         </form>
     </section>
 
     <div class="price-summary">
-        <span><i class="status-dot"></i> <b data-price-count>{{ $totalActiveCount }} jenis sampah</b> aktif</span>
+        <span><i class="status-dot"></i> <b data-price-count>{{ $totalAktif }} jenis sampah</b> aktif</span>
         <span>Harga berlaku per kilogram</span>
     </div>
 
@@ -58,20 +58,20 @@
     <section class="price-grid" aria-label="Jenis sampah dan harga">
         @foreach ($infoKategori as $kategori => $detail)
             @php
-                $items = $itemsByCategory->get($kategori, collect());
-                $categoryCount = $allCountsByCategory->get($kategori, 0);
+                $daftarItem = $sampahPerKategori->get($kategori, collect());
+                $jumlahKategori = $jumlahPerKategori[$kategori] ?? 0;
             @endphp
-            <article class="price-category {{ $items->isEmpty() ? 'is-empty' : '' }}" data-category="{{ $kategori }}">
+            <article class="price-category {{ $daftarItem->isEmpty() ? 'is-empty' : '' }}" data-category="{{ $kategori }}">
                 <header>
                     <span class="category-icon {{ $detail['kelas'] }}">{{ $detail['ikon'] }}</span>
                     <div>
                         <h2>{{ $kategori }}</h2>
                         <p>{{ $detail['deskripsi'] }}</p>
                     </div>
-                    <span class="category-total">{{ $categoryCount }} jenis</span>
+                    <span class="category-total">{{ $jumlahKategori }} jenis</span>
                 </header>
                 <div class="waste-list" data-waste-list="{{ $kategori }}">
-                    @foreach ($items as $item)
+                    @foreach ($daftarItem as $item)
                         <div class="waste-row">
                             <strong title="{{ $item->nama_sampah }}">{{ $item->nama_sampah }}</strong>
                             <span>Rp {{ number_format((int) $item->harga_per_kg, 0, ',', '.') }}<small> /kg</small></span>
@@ -100,7 +100,7 @@
 @endsection
 
 @push('modals')
-    <dialog class="edit-dialog" data-price-dialog data-open-on-load="{{ $hasFormErrors ? 'true' : 'false' }}">
+    <dialog class="edit-dialog" data-price-dialog data-open-on-load="{{ $adaGalatForm ? 'true' : 'false' }}">
         <form method="dialog" class="dialog-close-form">
             <button class="dialog-close" aria-label="Tutup" value="cancel">×</button>
         </form>
