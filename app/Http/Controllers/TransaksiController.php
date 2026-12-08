@@ -226,6 +226,13 @@ class TransaksiController extends Controller
                 'alamat_jemput' => $data['deliveryMethod'] === 'pickup' ? $data['pickupAddress'] : null,
             ]);
 
+            // Simpan alamat jemput terakhir ke akun warga agar form setoran berikutnya otomatis terisi.
+            if ($data['deliveryMethod'] === 'pickup') {
+                $pengguna->update([
+                    'alamat' => $data['pickupAddress'],
+                ]);
+            }
+
             foreach ($daftarIdSampah as $idSampah) {
                 $jenisSampah = $jenisSampahDipilih->get($idSampah);
                 TransactionDetail::create([
@@ -296,6 +303,13 @@ class TransaksiController extends Controller
                 'metode_pengiriman' => $data['deliveryMethod'],
                 'alamat_jemput' => $data['deliveryMethod'] === 'pickup' ? $data['pickupAddress'] : null,
             ]);
+
+            // Perbarui juga alamat tersimpan milik warga jika setoran diubah memakai alamat jemput.
+            if ($data['deliveryMethod'] === 'pickup') {
+                $pengguna->update([
+                    'alamat' => $data['pickupAddress'],
+                ]);
+            }
 
             $detailPertama = $transaksi->details->first();
             if ($detailPertama) {

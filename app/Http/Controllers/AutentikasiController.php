@@ -105,7 +105,7 @@ class AutentikasiController extends Controller
 
         $pengguna = User::create([
             'nama' => $data['name'],
-            'alamat' => $data['address'] ?? $data['district'],
+            'alamat' => $data['address'] ?? null,
             'email' => mb_strtolower($data['email'], 'UTF-8'),
             'telepon' => $data['phone'],
             'kecamatan' => $data['district'],

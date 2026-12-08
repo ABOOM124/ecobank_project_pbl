@@ -140,7 +140,7 @@
                 @if ($metodeLama !== 'pickup') hidden @endif>Alamat penjemputan
                 <textarea id="pickup-address" name="pickupAddress" maxlength="255" rows="2"
                     placeholder="Nama jalan, nomor rumah, kelurahan"
-                    @if ($metodeLama === 'pickup') required @endif>{{ old('pickupAddress') }}</textarea>
+                    @if ($metodeLama === 'pickup') required @endif>{{ old('pickupAddress', auth()->user()->alamat) }}</textarea>
             </label>
             @error('pickupAddress')
                 <small class="field-error-inline">{{ $message }}</small>

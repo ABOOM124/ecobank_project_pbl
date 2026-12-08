@@ -1403,6 +1403,65 @@ class EcoBankFlowTest extends TestCase
             ->assertSee($lokasi['maps_url'], false);
     }
 
+    public function test_pickup_address_is_saved_to_user_and_prefilled_on_deposit_page(): void
+    {
+        $wasteType = $this->makeWasteType('Botol PET', 'Plastik', 5000);
+
+        $this->post(route('register.submit'), [
+            'name' => 'Warga Baru',
+            'email' => 'warga-alamat@example.test',
+            'phone' => '081234567890',
+            'district' => 'Batam Kota',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertRedirect(route('user.home'));
+
+        $user = User::where('email', 'warga-alamat@example.test')->firstOrFail();
+        $this->assertNull($user->alamat);
+
+        $this->actingAs($user)
+            ->post(route('user.deposit.store'), [
+                'wasteTypeId' => $wasteType->id_sampah,
+                'deliveryMethod' => 'pickup',
+                'pickupAddress' => 'Jl. Anggrek No. 5, Batam Kota',
+            ])
+            ->assertRedirect(route('user.deposit'))
+            ->assertSessionHas('success');
+
+        $transaction = Transaction::where('id_pengguna', $user->id_pengguna)->firstOrFail();
+        $this->assertSame('Jl. Anggrek No. 5, Batam Kota', $transaction->alamat_jemput);
+        $this->assertSame('Jl. Anggrek No. 5, Batam Kota', $user->fresh()->alamat);
+
+        $this->actingAs($user->fresh())
+            ->get(route('user.deposit'))
+            ->assertOk()
+            ->assertSee('Jl. Anggrek No. 5, Batam Kota');
+
+        $this->actingAs($user->fresh())
+            ->from(route('user.deposit'))
+            ->put(route('user.transactions.update', $transaction->id_transaksi), [
+                'action' => 'edit',
+                'wasteTypeId' => $wasteType->id_sampah,
+                'deliveryMethod' => 'pickup',
+                'pickupAddress' => 'Jl. Kenanga No. 12, Batam Kota',
+            ])
+            ->assertRedirect(route('user.deposit'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('Jl. Kenanga No. 12, Batam Kota', $transaction->fresh()->alamat_jemput);
+        $this->assertSame('Jl. Kenanga No. 12, Batam Kota', $user->fresh()->alamat);
+
+        $this->actingAs($user->fresh())
+            ->post(route('user.deposit.store'), [
+                'wasteTypeId' => $wasteType->id_sampah,
+                'deliveryMethod' => 'self_delivery',
+            ])
+            ->assertRedirect(route('user.deposit'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('Jl. Kenanga No. 12, Batam Kota', $user->fresh()->alamat);
+    }
+
     private function makeUser(string $email, string $role = 'pengguna', ?string $name = null): User
     {
         return User::create([
