@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Pengurus;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -14,8 +15,8 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(WasteTypeSeeder::class);
 
-        // Buat akun admin bawaan jika belum ada (aman dijalankan berulang kali).
-        User::firstOrCreate(
+        // Buat akun admin bawaan beserta baris pengurus aktif jika belum ada (aman dijalankan berulang kali).
+        $admin = User::firstOrCreate(
             ['email' => 'admin@ecobank.id'],
             [
                 'nama' => 'Admin EcoBank',
@@ -24,6 +25,14 @@ class DatabaseSeeder extends Seeder
                 'kecamatan' => 'Batam Kota',
                 'password' => 'admin12345',
                 'peran' => 'admin',
+            ],
+        );
+
+        Pengurus::firstOrCreate(
+            ['id_pengguna' => $admin->id_pengguna],
+            [
+                'jabatan' => 'Admin Bank Sampah',
+                'aktif' => true,
             ],
         );
     }

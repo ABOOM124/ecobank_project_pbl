@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Pengurus;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
 use App\Models\User;
@@ -124,7 +125,7 @@ class EcoBankFlowTest extends TestCase
             'metode_pengiriman' => 'pickup',
             'status' => 'approved',
             'tahap_proses' => 'completed',
-            'id_pengurus' => $admin->ensurePengurusId(),
+            'id_pengurus' => $admin->idPengurus(),
         ]);
         $this->assertDatabaseHas('detail_transaksi', [
             'id_transaksi' => $transaction->id_transaksi,
@@ -988,31 +989,64 @@ class EcoBankFlowTest extends TestCase
             ->assertSee(route('user.ranking'), false);
     }
 
-    public function test_admin_promoted_in_db_automatically_gets_pengurus_row_for_transactions(): void
+    public function test_only_active_pengurus_can_access_admin_dashboard_and_process_transactions(): void
     {
         $member = $this->makeUser('fk-member@example.test');
-        $promotedAdmin = $this->makeUser('fk-admin@example.test');
-        DB::table('pengguna')->where('id_pengguna', $promotedAdmin->id_pengguna)->update(['peran' => 'admin']);
-        $promotedAdmin->refresh();
+        $fakeAdmin = $this->makeUser('fake-admin@example.test');
+        DB::table('pengguna')->where('id_pengguna', $fakeAdmin->id_pengguna)->update(['peran' => 'admin']);
+        $fakeAdmin->refresh();
 
-        $this->assertDatabaseMissing('pengurus', ['id_pengguna' => $promotedAdmin->id_pengguna]);
+        // Kolom pengguna.peran = 'admin' tanpa baris aktif di tabel pengurus tidak boleh masuk admin dashboard.
+        $this->actingAs($fakeAdmin)
+            ->get(route('admin.dashboard'))
+            ->assertRedirect(route('user.home'));
+
+        $pengurusUser = $this->makeUser('fk-admin@example.test');
+        $pengurusRow = Pengurus::create([
+            'id_pengguna' => $pengurusUser->id_pengguna,
+            'jabatan' => 'Admin Bank Sampah',
+            'aktif' => true,
+        ]);
+
+        // Akun dengan baris aktif di tabel pengurus dapat login langsung ke admin dashboard
+        // dan tidak tampil di daftar anggota.
+        $this->post(route('login.submit'), [
+            'email' => $pengurusUser->email,
+            'password' => 'password123',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->actingAs($pengurusUser)
+            ->get(route('admin.members'))
+            ->assertOk()
+            ->assertSee($member->email)
+            ->assertDontSee($pengurusUser->email);
 
         $wasteType = $this->makeWasteType('Botol plastik', 'Plastik', 6500);
         $transaction = $this->makeTransaction($member, $wasteType, 0, 0, 'pending', 'EB-FK-TEST', 'requested');
 
-        $this->actingAs($promotedAdmin)
+        $this->actingAs($pengurusUser)
             ->put(route('admin.transactions.update', $transaction->id_transaksi), [
                 'action' => 'start_weighing',
             ])
             ->assertRedirect()
             ->assertSessionHas('success');
 
-        $pengurus = DB::table('pengurus')->where('id_pengguna', $promotedAdmin->id_pengguna)->first();
-        $this->assertNotNull($pengurus);
         $this->assertDatabaseHas('transaksi', [
             'id_transaksi' => $transaction->id_transaksi,
             'tahap_proses' => 'weighing',
-            'id_pengurus' => $pengurus->id_pengurus,
+            'id_pengurus' => $pengurusRow->id_pengurus,
+        ]);
+
+        // Jika pengurus dinonaktifkan (aktif = false), akses admin ditolak namun riwayat transaksi tetap utuh.
+        $pengurusRow->update(['aktif' => false]);
+
+        $this->actingAs($pengurusUser->fresh())
+            ->get(route('admin.dashboard'))
+            ->assertRedirect(route('user.home'));
+
+        $this->assertDatabaseHas('transaksi', [
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_pengurus' => $pengurusRow->id_pengurus,
         ]);
     }
 
@@ -1371,7 +1405,10 @@ class EcoBankFlowTest extends TestCase
 
         $admin = User::where('email', 'admin@ecobank.id')->firstOrFail();
         $this->assertSame('admin', $admin->peran);
-        $this->assertDatabaseHas('pengurus', ['id_pengguna' => $admin->id_pengguna]);
+        $this->assertDatabaseHas('pengurus', [
+            'id_pengguna' => $admin->id_pengguna,
+            'aktif' => true,
+        ]);
         $this->assertGreaterThan(0, WasteType::count());
     }
 
@@ -1464,7 +1501,7 @@ class EcoBankFlowTest extends TestCase
 
     private function makeUser(string $email, string $role = 'pengguna', ?string $name = null): User
     {
-        return User::create([
+        $user = User::create([
             'nama' => $name ?? 'EcoBank Member',
             'email' => $email,
             'telepon' => '081234567890',
@@ -1472,6 +1509,16 @@ class EcoBankFlowTest extends TestCase
             'password' => Hash::make('password123'),
             'peran' => $role,
         ]);
+
+        if ($role === 'admin') {
+            Pengurus::create([
+                'id_pengguna' => $user->id_pengguna,
+                'jabatan' => 'Admin Bank Sampah',
+                'aktif' => true,
+            ]);
+        }
+
+        return $user;
     }
 
     private function makeWasteType(string $name, string $category, int $price): WasteType

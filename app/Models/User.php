@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -9,7 +10,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 /**
  * Model Eloquent untuk tabel `pengguna` (mencakup anggota maupun admin EcoBank).
  * Menangani autentikasi Laravel, enkripsi rekening, relasi transaksi/penarikan,
- * serta sinkronisasi otomatis baris `pengurus` saat peran berubah.
+ * sedangkan status admin/pengurus ditentukan oleh baris aktif pada tabel `pengurus`.
  */
 class User extends Authenticatable
 {
@@ -55,11 +56,23 @@ class User extends Authenticatable
     }
 
     /**
-     * Memeriksa apakah akun ini memiliki peran `admin`.
+     * Memeriksa apakah akun ini terdaftar sebagai pengurus aktif di tabel `pengurus`.
      */
     public function isAdmin(): bool
     {
-        return $this->peran === 'admin';
+        return $this->pengurus()
+            ->where('aktif', true)
+            ->exists();
+    }
+
+    /**
+     * Memfilter akun anggota biasa (tidak terdaftar sebagai pengurus aktif).
+     */
+    public function scopeAnggota(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('pengurus', function (Builder $subQuery): void {
+            $subQuery->where('aktif', true);
+        });
     }
 
     /**
@@ -88,19 +101,14 @@ class User extends Authenticatable
     }
 
     /**
-     * Ambil ID pengurus milik akun admin (otomatis dibuat jika admin dipromosikan langsung dari database).
+     * Ambil `id_pengurus` milik akun admin aktif dari tabel `pengurus`.
      */
-    public function ensurePengurusId(): int
+    public function idPengurus(): int
     {
-        $idPengurus = $this->pengurus()->value('id_pengurus');
-        if ($idPengurus !== null) {
-            return (int) $idPengurus;
-        }
-
-        return (int) Pengurus::firstOrCreate(
-            ['id_pengguna' => $this->id_pengguna],
-            ['jabatan' => 'Admin Bank Sampah', 'aktif' => true],
-        )->id_pengurus;
+        return (int) $this->pengurus()
+            ->where('aktif', true)
+            ->firstOrFail()
+            ->id_pengurus;
     }
 
     /**
@@ -117,22 +125,5 @@ class User extends Authenticatable
     public function withdrawals(): HasMany
     {
         return $this->hasMany(Withdrawal::class, 'id_pengguna', 'id_pengguna');
-    }
-
-    /**
-     * Hook model: otomatis membuat atau menghapus baris `pengurus` saat peran pengguna disimpan.
-     */
-    protected static function booted(): void
-    {
-        static::saved(function (User $user): void {
-            if ($user->peran === 'admin') {
-                Pengurus::firstOrCreate(
-                    ['id_pengguna' => $user->id_pengguna],
-                    ['jabatan' => 'Admin Bank Sampah', 'aktif' => true],
-                );
-            } else {
-                Pengurus::where('id_pengguna', $user->id_pengguna)->delete();
-            }
-        });
     }
 }

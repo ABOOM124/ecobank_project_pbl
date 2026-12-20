@@ -165,7 +165,7 @@ class TransaksiController extends Controller
 
         return view('admin.dashboard', [
             'totalTransaksi' => Transaction::count(),
-            'totalAnggota' => User::where('peran', 'pengguna')->count(),
+            'totalAnggota' => User::anggota()->count(),
             'transaksiMenunggu' => Transaction::whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])->count(),
             'totalBerat' => (float) (clone $detailDisetujui)->sum('detail_transaksi.berat_kg'),
             'totalNilai' => (int) (clone $detailDisetujui)->sum('detail_transaksi.subtotal'),
@@ -409,12 +409,12 @@ class TransaksiController extends Controller
             }
 
             if ($aksi === 'finalize_weighing') {
-                return $this->selesaikanPenimbangan($transaksi, $data, $pengguna->ensurePengurusId(), $layananSaldo);
+                return $this->selesaikanPenimbangan($transaksi, $data, $pengguna->idPengurus(), $layananSaldo);
             }
 
             $perubahan = [
                 'tahap_proses' => $tahapBerikutnya,
-                'id_pengurus' => $pengguna->ensurePengurusId(),
+                'id_pengurus' => $pengguna->idPengurus(),
             ];
             if ($aksi === 'cancel') {
                 $perubahan['status'] = 'cancelled';

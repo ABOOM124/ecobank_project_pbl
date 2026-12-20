@@ -22,7 +22,7 @@ class BerandaPublikController extends Controller
         $akhirBulan = $awalBulan->copy()->addMonth();
         $tujuhHariLalu = now()->subDays(6)->startOfDay();
 
-        $jumlahPengguna = User::where('peran', 'pengguna')->count();
+        $jumlahPengguna = User::anggota()->count();
 
         $beratBulanIni = (float) DB::table('transaksi')
             ->join('detail_transaksi', 'detail_transaksi.id_transaksi', '=', 'transaksi.id_transaksi')

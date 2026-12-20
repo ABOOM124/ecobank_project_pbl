@@ -38,7 +38,7 @@ class AutentikasiController extends Controller
             ->where('transaksi.status', 'approved')
             ->sum('detail_transaksi.berat_kg');
 
-        $jumlahPengguna = User::where('peran', 'pengguna')->count();
+        $jumlahPengguna = User::anggota()->count();
         $jumlahSetoran = Transaction::where('status', 'approved')->count();
 
         return view('login', [

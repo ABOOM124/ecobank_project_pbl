@@ -23,9 +23,12 @@ class EnsureRole
             return redirect()->route('login');
         }
 
-        // Tolak jika peran pengguna tidak termasuk dalam daftar peran yang diizinkan pada route.
-        if ($roles !== [] && ! in_array($user->peran, $roles, true)) {
-            if ($user->isAdmin()) {
+        $adalahAdmin = $user->isAdmin();
+        $peranAktual = $adalahAdmin ? 'admin' : 'pengguna';
+
+        // Tolak jika peran akun tidak termasuk dalam daftar peran yang diizinkan pada route.
+        if ($roles !== [] && ! in_array($peranAktual, $roles, true)) {
+            if ($adalahAdmin) {
                 return redirect()->route('admin.dashboard');
             }
 

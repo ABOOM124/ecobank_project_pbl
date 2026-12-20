@@ -19,7 +19,7 @@ class AnggotaController extends Controller
     {
         $pencarian = trim((string) $request->query('q', ''));
 
-        $query = User::where('peran', 'pengguna')->orderBy('nama');
+        $query = User::anggota()->orderBy('nama');
 
         if ($pencarian !== '') {
             $query->where(function ($subQuery) use ($pencarian): void {

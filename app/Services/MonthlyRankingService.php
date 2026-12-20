@@ -24,7 +24,12 @@ class MonthlyRankingService
         $semuaKontributor = DB::table('transaksi')
             ->join('pengguna', 'pengguna.id_pengguna', '=', 'transaksi.id_pengguna')
             ->join('detail_transaksi', 'detail_transaksi.id_transaksi', '=', 'transaksi.id_transaksi')
-            ->where('pengguna.peran', 'pengguna')
+            ->whereNotExists(function ($query): void {
+                $query->select(DB::raw(1))
+                    ->from('pengurus')
+                    ->whereColumn('pengurus.id_pengguna', 'pengguna.id_pengguna')
+                    ->where('pengurus.aktif', true);
+            })
             ->where('transaksi.status', 'approved')
             ->where('transaksi.tanggal', '>=', $awalBulan)
             ->where('transaksi.tanggal', '<', $akhirBulan)
@@ -92,7 +97,12 @@ class MonthlyRankingService
             ->join('pengguna', 'pengguna.id_pengguna', '=', 'transaksi.id_pengguna')
             ->join('detail_transaksi', 'detail_transaksi.id_transaksi', '=', 'transaksi.id_transaksi')
             ->join('jenis_sampah', 'jenis_sampah.id_sampah', '=', 'detail_transaksi.id_sampah')
-            ->where('pengguna.peran', 'pengguna')
+            ->whereNotExists(function ($query): void {
+                $query->select(DB::raw(1))
+                    ->from('pengurus')
+                    ->whereColumn('pengurus.id_pengguna', 'pengguna.id_pengguna')
+                    ->where('pengurus.aktif', true);
+            })
             ->where('transaksi.status', 'approved')
             ->where('transaksi.tanggal', '>=', $awalBulan)
             ->where('transaksi.tanggal', '<', $akhirBulan)

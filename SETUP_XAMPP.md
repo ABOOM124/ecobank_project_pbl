@@ -47,13 +47,22 @@ Setelah menjalankan `php artisan migrate --seed`, sistem otomatis membuat akun a
 - **Email:** `admin@ecobank.id`
 - **Password:** `admin12345`
 
-Jika ingin membuat akun admin tambahan secara manual, daftarkan akun biasa melalui halaman `/masuk`, lalu jalankan SQL berikut di phpMyAdmin:
+Jika ingin menambahkan akun admin baru secara manual, daftarkan akun terlebih dahulu melalui halaman `/masuk`, lalu daftarkan `id_pengguna`-nya ke tabel `pengurus` di phpMyAdmin:
 
 ```sql
-UPDATE `pengguna` SET `peran` = 'admin' WHERE `email` = 'email-admin@contoh.com';
+INSERT INTO `pengurus` (`id_pengguna`, `jabatan`, `aktif`, `dibuat_pada`, `diperbarui_pada`)
+SELECT `id_pengguna`, 'Admin Bank Sampah', 1, NOW(), NOW()
+FROM `pengguna`
+WHERE `email` = 'email-admin@contoh.com';
 ```
 
-Keluar lalu masuk kembali agar peran admin aktif.
+Untuk menonaktifkan akses admin tanpa menghapus riwayat transaksi yang pernah diprosesnya, ubah kolom `aktif` menjadi `0`:
+
+```sql
+UPDATE `pengurus` SET `aktif` = 0 WHERE `id_pengguna` = 1;
+```
+
+Keluar lalu masuk kembali agar sesi akun menyesuaikan status pengurus terbaru.
 
 ## Pengujian
 
