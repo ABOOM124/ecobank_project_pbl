@@ -47,7 +47,7 @@ class AppServiceProvider extends ServiceProvider
 
             if ($user?->isAdmin()) {
                 $jumlahMenunggu = Transaction::query()
-                    ->whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])
+                    ->where('status', 'pending')
                     ->count();
             }
 

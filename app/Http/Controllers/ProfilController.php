@@ -35,7 +35,7 @@ class ProfilController extends Controller
             return view('profile', [
                 'statistikAdmin' => [
                     'totalTransaksi' => Transaction::count(),
-                    'transaksiMenunggu' => Transaction::whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])->count(),
+                    'transaksiMenunggu' => Transaction::where('status', 'pending')->count(),
                     'totalBerat' => (float) (clone $detailDisetujui)->sum('detail_transaksi.berat_kg'),
                     'totalNilai' => (int) (clone $detailDisetujui)->sum('detail_transaksi.subtotal'),
                 ],
@@ -50,7 +50,7 @@ class ProfilController extends Controller
             ->sum('detail_transaksi.berat_kg');
 
         $jumlahMenunggu = Transaction::where('id_pengguna', $pengguna->id_pengguna)
-            ->whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])
+            ->where('status', 'pending')
             ->count();
 
         $dataPeringkat = $layananPeringkat->build((int) $pengguna->id_pengguna);

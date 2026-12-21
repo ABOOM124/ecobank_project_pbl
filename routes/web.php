@@ -22,6 +22,8 @@ Route::get('/', [BerandaPublikController::class, 'index'])->name('home');
 Route::get('/masuk', [AutentikasiController::class, 'tampilkanMasuk'])->name('login');
 Route::post('/masuk', [AutentikasiController::class, 'masuk'])->middleware('throttle:auth')->name('login.submit');
 Route::post('/daftar', [AutentikasiController::class, 'daftar'])->middleware('throttle:auth')->name('register.submit');
+Route::get('/lupa-password', [AutentikasiController::class, 'tampilkanLupaPassword'])->name('password.forgot');
+Route::post('/lupa-password', [AutentikasiController::class, 'resetPassword'])->middleware('throttle:auth')->name('password.forgot.submit');
 Route::post('/keluar', [AutentikasiController::class, 'keluar'])->middleware('auth')->name('logout');
 
 // Halaman & aksi khusus admin / pengurus bank sampah

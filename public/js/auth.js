@@ -1,7 +1,6 @@
 /**
  * Interaksi UI ringan halaman autentikasi (Masuk & Daftar).
- * Mengatur perpindahan tab form login/register, validasi kecocokan konfirmasi password,
- * dan pesan bantuan lupa password tanpa memanggil API.
+ * Mengatur perpindahan tab form login/register dan validasi kecocokan konfirmasi password.
  */
 (() => {
     "use strict";
@@ -61,12 +60,5 @@
                 { once: true },
             );
         }
-    });
-
-    // Menampilkan informasi bantuan ketika pengguna menekan tombol lupa password.
-    document.querySelector("[data-forgot-password]")?.addEventListener("click", () => {
-        feedback.classList.remove("is-success");
-        feedback.textContent =
-            "Pemulihan password belum tersedia. Silakan hubungi pengelola EcoBank.";
     });
 })();

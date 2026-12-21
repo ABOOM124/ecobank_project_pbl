@@ -62,7 +62,7 @@ return new class extends Migration
             $table->unsignedInteger('id_pengurus')->nullable();
             $table->string('nama_pelanggan', 100);
             $table->dateTime('tanggal');
-            $table->string('status', 20)->default('pending');
+            $table->enum('status', ['pending', 'approved', 'cancelled'])->default('pending');
             $table->string('tahap_proses', 30)->default('requested');
             $table->string('metode_pengiriman', 20)->default('self_delivery');
             $table->string('alamat_jemput', 255)->nullable();

@@ -33,6 +33,69 @@ class AutentikasiController extends Controller
         }
 
         // Ambil ringkasan statistik asli untuk panel informasi di sisi kiri halaman masuk.
+        return view('login', [
+            'statistikMasuk' => $this->ambilStatistikMasuk(),
+        ]);
+    }
+
+    /**
+     * Menampilkan halaman lupa password untuk tamu, atau mengarahkan pengguna
+     * yang sudah login ke dashboard sesuai perannya.
+     */
+    public function tampilkanLupaPassword(Request $request): View|RedirectResponse
+    {
+        $pengguna = $request->user();
+        if ($pengguna) {
+            if ($pengguna->isAdmin()) {
+                return redirect()->route('admin.dashboard');
+            }
+
+            return redirect()->route('user.home');
+        }
+
+        return view('lupa-password', [
+            'statistikMasuk' => $this->ambilStatistikMasuk(),
+        ]);
+    }
+
+    /**
+     * Mengubah password akun berdasarkan kecocokan email dan nomor telepon terdaftar.
+     */
+    public function resetPassword(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:254'],
+            'phone' => ['required', 'string', 'min:8', 'max:20'],
+            'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
+        ]);
+
+        $email = mb_strtolower(trim($data['email']), 'UTF-8');
+        $telepon = trim($data['phone']);
+
+        $pengguna = User::where('email', $email)
+            ->where('telepon', $telepon)
+            ->first();
+
+        if (! $pengguna) {
+            return back()
+                ->withErrors(['email' => 'Email atau nomor telepon tidak cocok dengan akun terdaftar.'])
+                ->withInput($request->only('email', 'phone'));
+        }
+
+        $pengguna->password = $data['password'];
+        $pengguna->remember_token = null;
+        $pengguna->save();
+
+        return redirect()
+            ->route('login')
+            ->with('success', 'Password berhasil diubah. Silakan masuk dengan password baru.');
+    }
+
+    /**
+     * Mengambil ringkasan statistik asli untuk panel informasi sisi kiri halaman autentikasi.
+     */
+    private function ambilStatistikMasuk(): array
+    {
         $totalBeratSampah = (float) DB::table('transaksi')
             ->join('detail_transaksi', 'detail_transaksi.id_transaksi', '=', 'transaksi.id_transaksi')
             ->where('transaksi.status', 'approved')
@@ -41,13 +104,11 @@ class AutentikasiController extends Controller
         $jumlahPengguna = User::anggota()->count();
         $jumlahSetoran = Transaction::where('status', 'approved')->count();
 
-        return view('login', [
-            'statistikMasuk' => [
-                'totalBeratSampah' => $totalBeratSampah,
-                'jumlahPengguna' => $jumlahPengguna,
-                'jumlahSetoran' => $jumlahSetoran,
-            ],
-        ]);
+        return [
+            'totalBeratSampah' => $totalBeratSampah,
+            'jumlahPengguna' => $jumlahPengguna,
+            'jumlahSetoran' => $jumlahSetoran,
+        ];
     }
 
     /**

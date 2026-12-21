@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use Database\Seeders\WasteTypeSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -55,6 +57,20 @@ class EcoBankSchemaMigrationTest extends TestCase
             'kategori' => 'Kertas',
             'nama_sampah' => 'Kardus',
             'harga_per_kg' => 3800,
+        ]);
+    }
+
+    public function test_transaksi_status_only_accepts_enum_values(): void
+    {
+        $this->expectException(QueryException::class);
+
+        DB::table('transaksi')->insert([
+            'kode_transaksi' => 'EB-INVALID-ENUM',
+            'nama_pelanggan' => 'Tester',
+            'tanggal' => now(),
+            'status' => 'weighing',
+            'tahap_proses' => 'weighing',
+            'metode_pengiriman' => 'self_delivery',
         ]);
     }
 }

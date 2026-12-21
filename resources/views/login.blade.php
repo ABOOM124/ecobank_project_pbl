@@ -74,7 +74,7 @@
                             <input type="checkbox" name="remember" value="1" @checked(! $isRegisterMode && old('remember')) />
                             <span>Ingat saya</span>
                         </label>
-                        <button class="auth-inline-button" type="button" data-forgot-password>Lupa Password?</button>
+                        <a class="auth-inline-button" href="{{ route('password.forgot') }}">Lupa Password?</a>
                     </div>
                     <button class="auth-submit" type="submit">Masuk ke EcoBank</button>
                 </form>

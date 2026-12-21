@@ -64,7 +64,7 @@ class LaporanController extends Controller
 
         // Ambil seluruh transaksi aktif (lintas bulan agar setoran pending tidak hilang saat ganti bulan).
         $modelPending = Transaction::with(['details.wasteType', 'user'])
-            ->whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])
+            ->where('status', 'pending')
             ->orderByDesc('tanggal')
             ->orderByDesc('id_transaksi')
             ->limit(200)
@@ -118,7 +118,7 @@ class LaporanController extends Controller
             'ringkasanBulan' => [
                 'jumlahTransaksi' => (clone $queryPeriode)->count(),
                 'jumlahMenunggu' => (clone $queryPeriode)
-                    ->whereIn('status', ['pending', 'pickup_confirmed', 'weighing'])
+                    ->where('status', 'pending')
                     ->count(),
                 'beratDisetujui' => (float) (clone $detailDisetujui)->sum('detail_transaksi.berat_kg'),
                 'nilaiDisetujui' => (int) (clone $detailDisetujui)->sum('detail_transaksi.subtotal'),

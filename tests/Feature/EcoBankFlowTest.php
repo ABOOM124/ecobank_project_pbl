@@ -442,7 +442,7 @@ class EcoBankFlowTest extends TestCase
 
         $this->makeTransaction($member, $wasteType, 2.5, 16250, 'approved', 'EB-DASH-APPROVED');
         $this->makeTransaction($member, $wasteType, 3, 19500, 'pending', 'EB-DASH-PENDING');
-        $this->makeTransaction($member, $wasteType, 1.5, 9750, 'weighing', 'EB-DASH-WEIGHING', 'weighing', 'pickup');
+        $this->makeTransaction($member, $wasteType, 1.5, 9750, 'pending', 'EB-DASH-WEIGHING', 'weighing', 'pickup');
 
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
@@ -466,8 +466,8 @@ class EcoBankFlowTest extends TestCase
         $wasteType = $this->makeWasteType('Botol plastik', 'Plastik', 6500);
 
         $this->makeTransaction($member, $wasteType, 1, 6500, 'pending', 'EB-PENDING-1');
-        $this->makeTransaction($member, $wasteType, 1, 6500, 'pickup_confirmed', 'EB-PENDING-2');
-        $this->makeTransaction($member, $wasteType, 1, 6500, 'weighing', 'EB-PENDING-3');
+        $this->makeTransaction($member, $wasteType, 1, 6500, 'pending', 'EB-PENDING-2', 'pickup_confirmed', 'pickup');
+        $this->makeTransaction($member, $wasteType, 1, 6500, 'pending', 'EB-PENDING-3', 'weighing');
         $this->makeTransaction($member, $wasteType, 1, 6500, 'approved', 'EB-APPROVED-4');
 
         $this->actingAs($admin)

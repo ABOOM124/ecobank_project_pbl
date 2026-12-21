@@ -6,6 +6,7 @@ use App\Models\Pengurus;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -356,6 +357,174 @@ class AutentikasiOtorisasiTest extends TestCase
         foreach (['admin.dashboard', 'admin.transactions', 'admin.members', 'profile'] as $routeName) {
             $this->get(route($routeName))->assertRedirect(route('login'));
         }
+    }
+
+    public function test_uc01_login_tanpa_remember_tidak_membuat_remember_token_dan_cookie(): void
+    {
+        $user = $this->makeUser('no-remember@example.test', 'pengguna', 'Tanpa Remember');
+        $this->assertNull($user->remember_token);
+
+        $response = $this->post(route('login.submit'), [
+            'email' => $user->email,
+            'password' => 'password123',
+        ]);
+
+        $response->assertRedirect(route('user.home'));
+        $this->assertAuthenticatedAs($user);
+        $response->assertCookieMissing(Auth::getRecallerName());
+        $this->assertNull($user->fresh()->remember_token);
+    }
+
+    public function test_uc01_uc09_login_dengan_remember_token_auto_login_dan_rotasi_saat_logout(): void
+    {
+        $user = $this->makeUser('with-remember@example.test', 'pengguna', 'Dengan Remember');
+
+        // Tahap 1: Login dengan remember => '1'
+        $loginResponse = $this->post(route('login.submit'), [
+            'email' => $user->email,
+            'password' => 'password123',
+            'remember' => '1',
+        ]);
+
+        $loginResponse->assertRedirect(route('user.home'));
+        $this->assertAuthenticatedAs($user);
+
+        $user->refresh();
+        $tokenAwal = $user->remember_token;
+        $this->assertNotNull($tokenAwal);
+        $this->assertNotSame('', $tokenAwal);
+
+        $recallerName = Auth::getRecallerName();
+        $expectedRecaller = vsprintf('%s|%s|%s', [
+            $user->id_pengguna,
+            $tokenAwal,
+            Auth::guard()->hashPasswordForCookie($user->password),
+        ]);
+        $loginResponse->assertCookie($recallerName, $expectedRecaller);
+
+        // Tahap 2: Simulasi sesi habis, lalu auto-login kembali via cookie remember
+        $this->flushSession();
+        Auth::forgetGuards();
+
+        $this->withCookie($recallerName, $expectedRecaller)
+            ->get(route('user.home'))
+            ->assertOk()
+            ->assertSee('Dengan Remember');
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue(Auth::viaRemember());
+
+        // Tahap 3: Logout merotasi remember_token, menghapus cookie, dan cookie lama ditolak
+        $logoutResponse = $this->post(route('logout'));
+        $logoutResponse->assertRedirect(route('login'));
+        $this->assertGuest();
+        $logoutResponse->assertCookieExpired($recallerName);
+
+        $user->refresh();
+        $this->assertNotNull($user->remember_token);
+        $this->assertNotSame($tokenAwal, $user->remember_token);
+
+        $this->flushSession();
+        Auth::forgetGuards();
+
+        $this->withCookie($recallerName, $expectedRecaller)
+            ->get(route('user.home'))
+            ->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_halaman_lupa_password_dapat_diakses_tamu_dan_redirect_jika_sudah_login(): void
+    {
+        // Tamu dapat mengakses halaman lupa password
+        $this->get(route('password.forgot'))
+            ->assertOk()
+            ->assertSee('Lupa Password');
+
+        // User yang sudah login diarahkan ke user.home
+        $user = $this->makeUser('forgot-logged-user@example.test', 'pengguna', 'User Login');
+        $this->actingAs($user)
+            ->get(route('password.forgot'))
+            ->assertRedirect(route('user.home'));
+
+        // Admin yang sudah login diarahkan ke admin.dashboard
+        $admin = $this->makeUser('forgot-logged-admin@example.test', 'admin', 'Admin Login');
+        $this->actingAs($admin)
+            ->get(route('password.forgot'))
+            ->assertRedirect(route('admin.dashboard'));
+    }
+
+    public function test_lupa_password_berhasil_mengubah_password_dengan_email_dan_telepon_valid(): void
+    {
+        $user = $this->makeUser('forgot-user@example.test', 'pengguna', 'User Lupa');
+        $user->remember_token = 'token-lama-123';
+        $user->save();
+
+        $response = $this->post(route('password.forgot.submit'), [
+            'email' => 'Forgot-User@Example.Test',
+            'phone' => '081234567890',
+            'password' => 'passwordbaru123',
+            'password_confirmation' => 'passwordbaru123',
+        ]);
+
+        $response->assertRedirect(route('login'))
+            ->assertSessionHas('success', 'Password berhasil diubah. Silakan masuk dengan password baru.');
+
+        $user->refresh();
+        $this->assertTrue(Hash::check('passwordbaru123', $user->password));
+        $this->assertFalse(Hash::check('password123', $user->password));
+        $this->assertNull($user->remember_token);
+
+        $this->post(route('login.submit'), [
+            'email' => $user->email,
+            'password' => 'passwordbaru123',
+        ])->assertRedirect(route('user.home'));
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_lupa_password_gagal_jika_email_atau_telepon_tidak_cocok_atau_validasi_gagal(): void
+    {
+        $user = $this->makeUser('forgot-fail@example.test', 'pengguna', 'User Gagal');
+
+        // Nomor telepon salah
+        $this->from(route('password.forgot'))
+            ->post(route('password.forgot.submit'), [
+                'email' => $user->email,
+                'phone' => '089999999999',
+                'password' => 'passwordbaru123',
+                'password_confirmation' => 'passwordbaru123',
+            ])
+            ->assertRedirect(route('password.forgot'))
+            ->assertSessionHasErrors('email');
+        $this->assertTrue(Hash::check('password123', $user->fresh()->password));
+
+        // Email tidak terdaftar
+        $this->from(route('password.forgot'))
+            ->post(route('password.forgot.submit'), [
+                'email' => 'tidak-ada@example.test',
+                'phone' => '081234567890',
+                'password' => 'passwordbaru123',
+                'password_confirmation' => 'passwordbaru123',
+            ])
+            ->assertRedirect(route('password.forgot'))
+            ->assertSessionHasErrors('email');
+
+        // Konfirmasi password tidak cocok
+        $this->from(route('password.forgot'))
+            ->post(route('password.forgot.submit'), [
+                'email' => $user->email,
+                'phone' => '081234567890',
+                'password' => 'passwordbaru123',
+                'password_confirmation' => 'berbeda12345',
+            ])
+            ->assertRedirect(route('password.forgot'))
+            ->assertSessionHasErrors('password');
+        $this->assertTrue(Hash::check('password123', $user->fresh()->password));
+
+        // Semua field wajib kosong
+        $this->from(route('password.forgot'))
+            ->post(route('password.forgot.submit'), [])
+            ->assertRedirect(route('password.forgot'))
+            ->assertSessionHasErrors(['email', 'phone', 'password']);
     }
 
     private function makeUser(

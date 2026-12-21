@@ -65,7 +65,7 @@ class AnggotaController extends Controller
 
                 $ringkasanPerAnggota[$idUser]['jumlah_transaksi']++;
 
-                if (in_array($transaksi->status, ['pending', 'pickup_confirmed', 'weighing'], true)) {
+                if ($transaksi->status === 'pending') {
                     $ringkasanPerAnggota[$idUser]['jumlah_menunggu']++;
                 }
 

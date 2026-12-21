@@ -116,7 +116,7 @@
 - `id_pengurus` (`INT UNSIGNED`, NULL FK → `pengurus.id_pengurus`)
 - `nama_pelanggan` (`VARCHAR(100)`, NOT NULL)
 - `tanggal` (`DATETIME`, NOT NULL)
-- `status` (`VARCHAR(20)`, NOT NULL, default: `'pending'`) — misal: `pending`, `diproses`, `selesai`, `batal`
+- `status` (`ENUM('pending', 'approved', 'cancelled')`, NOT NULL, default: `'pending'`)
 - `tahap_proses` (`VARCHAR(30)`, NOT NULL, default: `'requested'`)
 - `metode_pengiriman` (`VARCHAR(20)`, NOT NULL, default: `'self_delivery'`) — misal: *antar mandiri* / *jemput*
 - `alamat_jemput` (`VARCHAR(255)`, NULL)
