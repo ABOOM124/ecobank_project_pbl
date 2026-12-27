@@ -17,7 +17,7 @@ use Illuminate\View\View;
 
 /**
  * Mengelola seluruh alur transaksi setoran sampah:
- * pengajuan/edit/batal oleh anggota, dashboard statistik admin, dan verifikasi/timbang oleh pengurus.
+ * pengajuan/batal oleh anggota, dashboard statistik admin, dan verifikasi/timbang oleh pengurus.
  */
 class TransaksiController extends Controller
 {
@@ -67,11 +67,6 @@ class TransaksiController extends Controller
     {
         $pengguna = $request->user();
 
-        $daftarJenisSampah = WasteType::where('aktif', true)
-            ->orderBy('kategori')
-            ->orderBy('nama_sampah')
-            ->get();
-
         $daftarModelTransaksi = Transaction::with(['details.wasteType', 'user'])
             ->where('id_pengguna', $pengguna->id_pengguna)
             ->orderByDesc('tanggal')
@@ -97,7 +92,6 @@ class TransaksiController extends Controller
 
         return view('user.history', [
             'daftarTransaksi' => $daftarTransaksi,
-            'daftarJenisSampah' => $daftarJenisSampah,
             'ringkasan' => [
                 'saldo' => $layananSaldo->forUser((int) $pengguna->id_pengguna),
                 'beratDisetujui' => $beratDisetujui,
@@ -260,78 +254,6 @@ class TransaksiController extends Controller
         }
 
         return redirect()->route('user.deposit')->with('success', $pesan);
-    }
-
-    /**
-     * Mengubah permintaan setoran milik anggota selama setoran belum diproses pengurus.
-     */
-    public function ubah(Request $request, int $id): RedirectResponse
-    {
-        if ($request->input('action') === 'cancel') {
-            return $this->batalkan($request, $id);
-        }
-
-        $data = $request->validate([
-            'action' => ['nullable', 'in:edit,cancel'],
-            'wasteTypeId' => ['required', 'integer', 'min:1'],
-            'deliveryMethod' => ['required', 'in:pickup,self_delivery'],
-            'pickupAddress' => ['required_if:deliveryMethod,pickup', 'nullable', 'string', 'max:255'],
-        ]);
-
-        $pengguna = $request->user();
-
-        // Gunakan lockForUpdate() agar setoran tidak diubah bersamaan saat pengurus memprosesnya.
-        $galat = DB::transaction(function () use ($id, $data, $pengguna): ?array {
-            $transaksi = Transaction::with(['details.wasteType', 'user'])
-                ->lockForUpdate()
-                ->find($id);
-
-            if (! $transaksi || $transaksi->id_pengguna !== $pengguna->id_pengguna) {
-                abort(404);
-            }
-
-            if ($transaksi->status !== 'pending' || $transaksi->tahap_proses !== 'requested') {
-                return ['transaction' => 'Setoran hanya dapat diedit sebelum diproses pengurus.'];
-            }
-
-            $jenisSampah = WasteType::where('aktif', true)->find($data['wasteTypeId']);
-            if (! $jenisSampah) {
-                return ['wasteTypeId' => 'Jenis sampah tidak ditemukan atau sudah tidak aktif.'];
-            }
-
-            $transaksi->update([
-                'metode_pengiriman' => $data['deliveryMethod'],
-                'alamat_jemput' => $data['deliveryMethod'] === 'pickup' ? $data['pickupAddress'] : null,
-            ]);
-
-            // Perbarui juga alamat tersimpan milik warga jika setoran diubah memakai alamat jemput.
-            if ($data['deliveryMethod'] === 'pickup') {
-                $pengguna->update([
-                    'alamat' => $data['pickupAddress'],
-                ]);
-            }
-
-            $detailPertama = $transaksi->details->first();
-            if ($detailPertama) {
-                $detailPertama->update([
-                    'id_sampah' => $jenisSampah->id_sampah,
-                    'berat_kg' => 0,
-                    'harga_saat_transaksi' => $jenisSampah->harga_per_kg,
-                    'subtotal' => 0,
-                ]);
-            }
-
-            return null;
-        });
-
-        if ($galat !== null) {
-            return redirect()->back(fallback: route('user.history'))
-                ->withErrors($galat)
-                ->withInput();
-        }
-
-        return redirect()->back(fallback: route('user.history'))
-            ->with('success', 'Perubahan setoran berhasil disimpan.');
     }
 
     /**
@@ -647,10 +569,6 @@ class TransaksiController extends Controller
         $tahap = $transaksi->tahap_proses ?? ($transaksi->status === 'approved' ? 'completed' : 'requested');
         $metodePengiriman = $transaksi->metode_pengiriman ?? 'self_delivery';
 
-        $bisaEdit = count($daftarItem) === 1
-            && $transaksi->status === 'pending'
-            && $tahap === 'requested';
-
         $bisaBatal = $transaksi->status === 'pending'
             && ($tahap === 'requested' || ($metodePengiriman === 'self_delivery' && $tahap === 'weighing'));
 
@@ -661,7 +579,6 @@ class TransaksiController extends Controller
             'nama' => $transaksi->nama_pelanggan,
             'sampah' => implode(' ', $daftarKategori),
             'kategoriSampah' => $daftarKategori,
-            'idSampahUtama' => $daftarItem[0]['idSampah'] ?? null,
             'rincian' => implode(', ', $daftarNamaSampah),
             'berat' => $totalBerat,
             'nilai' => $totalNilai,
@@ -676,7 +593,6 @@ class TransaksiController extends Controller
             'tahap' => $tahap,
             'ikon' => '♻',
             'daftarItem' => $daftarItem,
-            'bisaEdit' => $bisaEdit,
             'bisaBatal' => $bisaBatal,
         ];
     }

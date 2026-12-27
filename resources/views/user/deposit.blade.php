@@ -220,26 +220,14 @@
                             </td>
                             <td>{{ $teksNilai }}</td>
                             <td>
-                                @if ($transaksi['bisaEdit'] || $transaksi['bisaBatal'])
+                                @if ($transaksi['bisaBatal'])
                                     <div class="table-actions">
-                                        @if ($transaksi['bisaEdit'])
-                                            <button class="table-action" type="button"
-                                                data-user-edit-open
-                                                data-action-url="{{ route('user.transactions.update', $transaksi['idDatabase']) }}"
-                                                data-waste-type-id="{{ $transaksi['idSampahUtama'] }}"
-                                                data-delivery-method="{{ $transaksi['metodePengiriman'] }}"
-                                                data-pickup-address="{{ $transaksi['alamatJemput'] ?? '' }}">
-                                                Edit
-                                            </button>
-                                        @endif
-                                        @if ($transaksi['bisaBatal'])
-                                            <form method="POST" action="{{ route('user.transactions.cancel', $transaksi['idDatabase']) }}"
-                                                data-confirm-message="Batalkan setoran {{ $transaksi['id'] }}?">
-                                                @csrf
-                                                @method('PUT')
-                                                <button class="table-action cancel" type="submit">Batal</button>
-                                            </form>
-                                        @endif
+                                        <form method="POST" action="{{ route('user.transactions.cancel', $transaksi['idDatabase']) }}"
+                                            data-confirm-message="Batalkan setoran {{ $transaksi['id'] }}?">
+                                            @csrf
+                                            @method('PUT')
+                                            <button class="table-action cancel" type="submit">Batal</button>
+                                        </form>
                                     </div>
                                 @else
                                     —
@@ -258,7 +246,7 @@
 @endsection
 
 @push('modals')
-    @include('partials.user_deposit_modals', ['daftarJenisSampah' => $daftarJenisSampah])
+    @include('partials.user_deposit_modals')
 @endpush
 
 @push('scripts')

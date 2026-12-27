@@ -65,9 +65,6 @@ Route::middleware(['auth', 'role:pengguna'])->group(function (): void {
     Route::post('/setor-sampah', [TransaksiController::class, 'simpan'])->name('user.deposit.store');
 
     Route::get('/riwayat', [TransaksiController::class, 'halamanRiwayat'])->name('user.history');
-    Route::put('/transaksi/{id}', [TransaksiController::class, 'ubah'])
-        ->whereNumber('id')
-        ->name('user.transactions.update');
     Route::put('/transaksi/{id}/batal', [TransaksiController::class, 'batalkan'])
         ->whereNumber('id')
         ->name('user.transactions.cancel');

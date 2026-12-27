@@ -1,7 +1,7 @@
 /**
  * Interaksi UI ringan halaman Setor Sampah dan Riwayat Setoran Pengguna.
  * Tanpa fetch API maupun perakitan innerHTML: hanya menangani toggle alamat jemput,
- * pencarian pilihan jenis sampah, scroll tabel riwayat, serta modal rincian & edit setoran.
+ * pencarian pilihan jenis sampah, scroll tabel riwayat, serta modal rincian jenis sampah.
  */
 (() => {
     "use strict";
@@ -10,8 +10,6 @@
 
     const historyBody = document.querySelector(".user-history-list");
     const wasteTypesDialog = document.querySelector("[data-user-waste-types-dialog]");
-    const userEditDialog = document.querySelector("[data-user-edit-dialog]");
-    const userEditForm = document.querySelector("[data-user-edit-form]");
 
     // Membatasi tinggi tabel riwayat penuh maksimal 5 baris agar tetap rapi dan dapat di-scroll.
     const aturScrollRiwayat = () => {
@@ -74,36 +72,6 @@
         perbaruiFieldJemput();
     }
 
-    // Modal edit setoran.
-    const perbaruiAlamatEdit = () => {
-        if (!userEditForm) return;
-        const metodeDipilih = userEditForm.querySelector('[name="deliveryMethod"]:checked')?.value;
-        const alamat = userEditForm.elements.namedItem("pickupAddress");
-        const alamatWrap = document.querySelector("[data-user-edit-address-wrap]");
-        const infoAntarMandiri = document.querySelector("[data-user-edit-self-delivery-info]");
-        const perluJemput = metodeDipilih === "pickup";
-        if (alamatWrap) alamatWrap.hidden = !perluJemput;
-        if (infoAntarMandiri) infoAntarMandiri.hidden = perluJemput;
-        if (alamat) alamat.required = perluJemput;
-    };
-
-    userEditForm?.querySelectorAll('[name="deliveryMethod"]').forEach((radio) => {
-        radio.addEventListener("change", perbaruiAlamatEdit);
-    });
-
-    document.querySelector("[data-user-edit-cancel]")?.addEventListener("click", () => {
-        userEditDialog?.close();
-    });
-
-    userEditDialog?.addEventListener("click", (event) => {
-        if (event.target === userEditDialog) userEditDialog.close();
-    });
-
-    if (userEditDialog?.dataset.openOnLoad === "true") {
-        perbaruiAlamatEdit();
-        userEditDialog.showModal();
-    }
-
     // Membuat elemen daftar rincian jenis sampah secara aman tanpa innerHTML.
     const isiDaftarRincian = (list, items, status) => {
         list.replaceChildren();
@@ -134,43 +102,25 @@
         });
     };
 
-    // Event delegation untuk tombol lihat rincian jenis sampah dan edit setoran.
+    // Event delegation untuk tombol lihat rincian jenis sampah.
     document.addEventListener("click", (event) => {
         const tombolDetail = event.target.closest("[data-user-view-waste-types]");
-        if (tombolDetail && wasteTypesDialog) {
-            const summary = wasteTypesDialog.querySelector("[data-user-waste-types-summary]");
-            const list = wasteTypesDialog.querySelector("[data-user-waste-types-list]");
-            if (!summary || !list) return;
+        if (!tombolDetail || !wasteTypesDialog) return;
 
-            try {
-                const items = JSON.parse(tombolDetail.dataset.wasteTypesItems || "[]");
-                summary.textContent = tombolDetail.dataset.wasteTypesSummary || `${items.length} jenis sampah`;
-                isiDaftarRincian(list, Array.isArray(items) ? items : [], tombolDetail.dataset.wasteTypesStatus || "");
-            } catch {
-                summary.textContent = "Rincian jenis sampah tidak dapat dibaca.";
-                list.replaceChildren();
-            }
+        const summary = wasteTypesDialog.querySelector("[data-user-waste-types-summary]");
+        const list = wasteTypesDialog.querySelector("[data-user-waste-types-list]");
+        if (!summary || !list) return;
 
-            wasteTypesDialog.showModal();
-            return;
+        try {
+            const items = JSON.parse(tombolDetail.dataset.wasteTypesItems || "[]");
+            summary.textContent = tombolDetail.dataset.wasteTypesSummary || `${items.length} jenis sampah`;
+            isiDaftarRincian(list, Array.isArray(items) ? items : [], tombolDetail.dataset.wasteTypesStatus || "");
+        } catch {
+            summary.textContent = "Rincian jenis sampah tidak dapat dibaca.";
+            list.replaceChildren();
         }
 
-        const tombolEdit = event.target.closest("[data-user-edit-open]");
-        if (tombolEdit && userEditDialog && userEditForm) {
-            const actionUrl = tombolEdit.dataset.actionUrl || "";
-            userEditForm.action = actionUrl;
-            const actionInput = userEditForm.querySelector("[data-user-edit-action-input]");
-            if (actionInput) actionInput.value = actionUrl;
-
-            userEditForm.elements.wasteTypeId.value = tombolEdit.dataset.wasteTypeId || "";
-            const method = tombolEdit.dataset.deliveryMethod || "self_delivery";
-            userEditForm.querySelectorAll('[name="deliveryMethod"]').forEach((radio) => {
-                radio.checked = radio.value === method;
-            });
-            userEditForm.elements.pickupAddress.value = tombolEdit.dataset.pickupAddress || "";
-            perbaruiAlamatEdit();
-            userEditDialog.showModal();
-        }
+        wasteTypesDialog.showModal();
     });
 
     document

@@ -242,7 +242,7 @@ class EcoBankFlowTest extends TestCase
             ->assertViewHas('ringkasan.jumlahMenunggu', 0);
     }
 
-    public function test_user_can_edit_and_cancel_only_their_unprocessed_deposits(): void
+    public function test_user_can_cancel_only_their_unprocessed_deposits(): void
     {
         $member = $this->makeUser('deposit-actions-member@example.test');
         $otherMember = $this->makeUser('deposit-actions-other@example.test');
@@ -253,7 +253,8 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($member)
             ->post(route('user.deposit.store'), [
                 'wasteTypeId' => $wasteType->id_sampah,
-                'deliveryMethod' => 'self_delivery',
+                'deliveryMethod' => 'pickup',
+                'pickupAddress' => 'Jl. Melati No. 10',
             ])
             ->assertRedirect(route('user.deposit'));
         $transaction = Transaction::firstOrFail();
@@ -263,31 +264,36 @@ class EcoBankFlowTest extends TestCase
             ->assertNotFound();
 
         $this->actingAs($member)
-            ->from(route('user.deposit'))
-            ->put(route('user.transactions.update', $transaction->id_transaksi), [
+            ->put('/transaksi/'.$transaction->id_transaksi, [
                 'action' => 'edit',
                 'wasteTypeId' => $otherWasteType->id_sampah,
-                'deliveryMethod' => 'pickup',
-                'pickupAddress' => 'Jl. Melati No. 10',
+                'deliveryMethod' => 'self_delivery',
             ])
+            ->assertNotFound();
+
+        $this->actingAs($member)
+            ->from(route('user.deposit'))
+            ->put(route('user.transactions.cancel', $transaction->id_transaksi))
             ->assertRedirect(route('user.deposit'))
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('transaksi', [
             'id_transaksi' => $transaction->id_transaksi,
-            'metode_pengiriman' => 'pickup',
-            'alamat_jemput' => 'Jl. Melati No. 10',
-        ]);
-        $this->assertDatabaseHas('detail_transaksi', [
-            'id_transaksi' => $transaction->id_transaksi,
-            'id_sampah' => $otherWasteType->id_sampah,
-            'harga_saat_transaksi' => 3800,
-            'berat_kg' => 0,
-            'subtotal' => 0,
+            'status' => 'cancelled',
         ]);
 
+        // Setoran jemput baru yang sudah dikonfirmasi admin tidak bisa dibatalkan oleh anggota.
+        $this->actingAs($member)
+            ->post(route('user.deposit.store'), [
+                'wasteTypeId' => $otherWasteType->id_sampah,
+                'deliveryMethod' => 'pickup',
+                'pickupAddress' => 'Jl. Melati No. 10',
+            ])
+            ->assertRedirect(route('user.deposit'));
+        $secondTransaction = Transaction::whereKeyNot($transaction->id_transaksi)->firstOrFail();
+
         $this->actingAs($admin)
-            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+            ->put(route('admin.transactions.update', $secondTransaction->id_transaksi), [
                 'action' => 'confirm_pickup',
             ])
             ->assertRedirect()
@@ -295,36 +301,26 @@ class EcoBankFlowTest extends TestCase
 
         $this->actingAs($member)
             ->from(route('user.history'))
-            ->put(route('user.transactions.cancel', $transaction->id_transaksi))
+            ->put(route('user.transactions.cancel', $secondTransaction->id_transaksi))
             ->assertRedirect(route('user.history'))
             ->assertSessionHasErrors('transaction');
 
         $this->actingAs($admin)
-            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+            ->put(route('admin.transactions.update', $secondTransaction->id_transaksi), [
                 'action' => 'start_weighing',
             ])
             ->assertRedirect()
             ->assertSessionHas('success');
 
-        $this->actingAs($member)
-            ->from(route('user.history'))
-            ->put(route('user.transactions.update', $transaction->id_transaksi), [
-                'action' => 'edit',
-                'wasteTypeId' => $wasteType->id_sampah,
-                'deliveryMethod' => 'self_delivery',
-            ])
-            ->assertRedirect(route('user.history'))
-            ->assertSessionHasErrors('transaction');
-
         $this->actingAs($admin)
-            ->put(route('admin.transactions.update', $transaction->id_transaksi), [
+            ->put(route('admin.transactions.update', $secondTransaction->id_transaksi), [
                 'action' => 'cancel',
             ])
             ->assertRedirect()
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('transaksi', [
-            'id_transaksi' => $transaction->id_transaksi,
+            'id_transaksi' => $secondTransaction->id_transaksi,
             'status' => 'cancelled',
         ]);
     }
@@ -1475,9 +1471,7 @@ class EcoBankFlowTest extends TestCase
             ->assertSee('Jl. Anggrek No. 5, Batam Kota');
 
         $this->actingAs($user->fresh())
-            ->from(route('user.deposit'))
-            ->put(route('user.transactions.update', $transaction->id_transaksi), [
-                'action' => 'edit',
+            ->post(route('user.deposit.store'), [
                 'wasteTypeId' => $wasteType->id_sampah,
                 'deliveryMethod' => 'pickup',
                 'pickupAddress' => 'Jl. Kenanga No. 12, Batam Kota',
@@ -1485,7 +1479,10 @@ class EcoBankFlowTest extends TestCase
             ->assertRedirect(route('user.deposit'))
             ->assertSessionHas('success');
 
-        $this->assertSame('Jl. Kenanga No. 12, Batam Kota', $transaction->fresh()->alamat_jemput);
+        $secondTransaction = Transaction::where('id_pengguna', $user->id_pengguna)
+            ->whereKeyNot($transaction->id_transaksi)
+            ->firstOrFail();
+        $this->assertSame('Jl. Kenanga No. 12, Batam Kota', $secondTransaction->alamat_jemput);
         $this->assertSame('Jl. Kenanga No. 12, Batam Kota', $user->fresh()->alamat);
 
         $this->actingAs($user->fresh())
