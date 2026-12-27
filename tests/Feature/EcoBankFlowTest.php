@@ -61,7 +61,7 @@ class EcoBankFlowTest extends TestCase
 
         $this->actingAs($member)
             ->post(route('user.deposit.store'), [
-                'wasteTypeId' => $wasteType->id_sampah,
+                'wasteTypeIds' => [$wasteType->id_sampah],
                 'deliveryMethod' => 'pickup',
                 'pickupAddress' => 'Jl. Melati No. 10, Batam Kota',
             ])
@@ -142,7 +142,7 @@ class EcoBankFlowTest extends TestCase
 
         $this->actingAs($member)
             ->post(route('user.deposit.store'), [
-                'wasteTypeId' => $wasteType->id_sampah,
+                'wasteTypeIds' => [$wasteType->id_sampah],
                 'deliveryMethod' => 'self_delivery',
             ])
             ->assertRedirect(route('user.deposit'))
@@ -252,7 +252,7 @@ class EcoBankFlowTest extends TestCase
 
         $this->actingAs($member)
             ->post(route('user.deposit.store'), [
-                'wasteTypeId' => $wasteType->id_sampah,
+                'wasteTypeIds' => [$wasteType->id_sampah],
                 'deliveryMethod' => 'pickup',
                 'pickupAddress' => 'Jl. Melati No. 10',
             ])
@@ -266,7 +266,7 @@ class EcoBankFlowTest extends TestCase
         $this->actingAs($member)
             ->put('/transaksi/'.$transaction->id_transaksi, [
                 'action' => 'edit',
-                'wasteTypeId' => $otherWasteType->id_sampah,
+                'wasteTypeIds' => [$otherWasteType->id_sampah],
                 'deliveryMethod' => 'self_delivery',
             ])
             ->assertNotFound();
@@ -285,7 +285,7 @@ class EcoBankFlowTest extends TestCase
         // Setoran jemput baru yang sudah dikonfirmasi admin tidak bisa dibatalkan oleh anggota.
         $this->actingAs($member)
             ->post(route('user.deposit.store'), [
-                'wasteTypeId' => $otherWasteType->id_sampah,
+                'wasteTypeIds' => [$otherWasteType->id_sampah],
                 'deliveryMethod' => 'pickup',
                 'pickupAddress' => 'Jl. Melati No. 10',
             ])
@@ -386,7 +386,7 @@ class EcoBankFlowTest extends TestCase
         $response = $this->actingAs($user)
             ->from(route('user.deposit'))
             ->post(route('user.deposit.store'), [
-                'wasteTypeId' => $wasteType->id_sampah,
+                'wasteTypeIds' => [$wasteType->id_sampah],
                 'deliveryMethod' => 'pickup',
             ]);
 
@@ -1454,7 +1454,7 @@ class EcoBankFlowTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('user.deposit.store'), [
-                'wasteTypeId' => $wasteType->id_sampah,
+                'wasteTypeIds' => [$wasteType->id_sampah],
                 'deliveryMethod' => 'pickup',
                 'pickupAddress' => 'Jl. Anggrek No. 5, Batam Kota',
             ])
@@ -1472,7 +1472,7 @@ class EcoBankFlowTest extends TestCase
 
         $this->actingAs($user->fresh())
             ->post(route('user.deposit.store'), [
-                'wasteTypeId' => $wasteType->id_sampah,
+                'wasteTypeIds' => [$wasteType->id_sampah],
                 'deliveryMethod' => 'pickup',
                 'pickupAddress' => 'Jl. Kenanga No. 12, Batam Kota',
             ])
@@ -1487,7 +1487,7 @@ class EcoBankFlowTest extends TestCase
 
         $this->actingAs($user->fresh())
             ->post(route('user.deposit.store'), [
-                'wasteTypeId' => $wasteType->id_sampah,
+                'wasteTypeIds' => [$wasteType->id_sampah],
                 'deliveryMethod' => 'self_delivery',
             ])
             ->assertRedirect(route('user.deposit'))

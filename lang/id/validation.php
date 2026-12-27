@@ -49,7 +49,6 @@ return [
         'address' => 'alamat',
         'wasteTypeIds' => 'jenis sampah',
         'wasteTypeIds.*' => 'jenis sampah',
-        'wasteTypeId' => 'jenis sampah',
         'deliveryMethod' => 'metode setoran',
         'pickupAddress' => 'alamat penjemputan',
         'amount' => 'nominal penarikan',

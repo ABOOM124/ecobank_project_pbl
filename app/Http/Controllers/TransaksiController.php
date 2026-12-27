@@ -184,16 +184,15 @@ class TransaksiController extends Controller
     public function simpan(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'wasteTypeIds' => ['required_without:wasteTypeId', 'array', 'min:1'],
+            'wasteTypeIds' => ['required', 'array', 'min:1'],
             'wasteTypeIds.*' => ['required', 'integer', 'min:1', 'distinct'],
-            'wasteTypeId' => ['required_without:wasteTypeIds', 'integer', 'min:1'],
             'deliveryMethod' => ['required', 'in:pickup,self_delivery'],
             'pickupAddress' => ['required_if:deliveryMethod,pickup', 'nullable', 'string', 'max:255'],
         ], [
-            'wasteTypeIds.required_without' => 'Pilih setidaknya satu jenis sampah.',
+            'wasteTypeIds.required' => 'Pilih setidaknya satu jenis sampah.',
         ]);
 
-        $daftarIdSampah = $data['wasteTypeIds'] ?? [$data['wasteTypeId']];
+        $daftarIdSampah = $data['wasteTypeIds'];
         $jenisSampahDipilih = WasteType::where('aktif', true)
             ->whereIn('id_sampah', $daftarIdSampah)
             ->get()
