@@ -9,7 +9,7 @@
 SET NAMES utf8mb4;
 START TRANSACTION;
 
--- 1. Data Anggota (`pengguna`)
+-- 1. Data Anggota (`pengguna` password "password123" sudah di-hash)
 INSERT INTO `pengguna` (`id_pengguna`, `nama`, `alamat`, `email`, `password`, `telepon`, `kecamatan`, `peran`, `saldo`, `bank_tujuan`, `nomor_rekening`, `nama_rekening`, `remember_token`, `dibuat_pada`, `diperbarui_pada`) VALUES
   (2, 'Siti Rahmawati', 'Perum. Taman Baloi Indah Blok B2 No. 14', 'siti.rahmawati@gmail.com', '$2y$12$0eV5jpBHVnMUBc8LuFfwEe0VAjfwyFaEoud.LdxUhORP1DwjdV/x.', '081270112233', 'Batam Kota', 'pengguna', 155500.00, 'BCA', 'eyJpdiI6Im9qY2VMK1lXSkdYSUpBRkFvbzVvc1E9PSIsInZhbHVlIjoiZUhTblJqV0lnWnJFQXE0RVFHOFBWQT09IiwibWFjIjoiZTY2ZjMzNDJmMjMwYWZlYzQ2YjA1YzY5ZDI3YmFkYTIwZGY1ZmI1ZjUwYzIyN2ViMWYyNDI1MjcxMDFkMWExYiIsInRhZyI6IiJ9', 'eyJpdiI6Ild2b1BGUTJaSGVSR2x2em1lRzZ3NHc9PSIsInZhbHVlIjoianZtMGtYSURSMHcxRXozdWl0WkkyQT09IiwibWFjIjoiOGYyOTMxZmYwOTU4ZjZhMDQ0MmI1YmI0NzU4ZDNhNjg3ZmNjOWQwNWJlNWE0NDE5MDEzMDQzODdlZTJkMzQxNCIsInRhZyI6IiJ9', NULL, '2026-06-10 09:15:00', '2026-12-27 23:00:00'),
   (3, 'Budi Santoso', 'Perum. Buana Impian Blok C4 No. 8', 'budi.santoso@gmail.com', '$2y$12$0eV5jpBHVnMUBc8LuFfwEe0VAjfwyFaEoud.LdxUhORP1DwjdV/x.', '081364223344', 'Batu Aji', 'pengguna', 128950.00, 'BRI', 'eyJpdiI6IkcvZ2Zaa1VIZmlwUy9QemY3VmkzMFE9PSIsInZhbHVlIjoiQklpNnh4dXdXbFJpanBUYzROcEp6dz09IiwibWFjIjoiYzc2YjAzMjhhMjBkNmI5ZTMzMWU2YjA0M2E1NmM1MWFjZDM0MjJiNTliNzNkMmMxOTI4MmY2MmM3MTkyZDM4NiIsInRhZyI6IiJ9', 'eyJpdiI6Im94S2VoQmNJNUpvZTQvL0h0aUtzM1E9PSIsInZhbHVlIjoiUWUwTzNRMThiWE1maFNRNnpDWDhiQT09IiwibWFjIjoiZmY2MjAzM2Y1N2JkMDBjYjJjMzA0YTlmODAxOWU4MzEyMjBhNzJkZGRiZTBiNjY3MGJlMzkyNWFhZWYwYWI1YiIsInRhZyI6IiJ9', NULL, '2026-06-18 14:20:00', '2026-12-27 23:00:00'),
